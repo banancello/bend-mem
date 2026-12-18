@@ -1,0 +1,58 @@
+name: Bend and native tests
+
+concurrency:
+  group: bend-mem-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+
+jobs:
+  bend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Bend 2
+        run: curl -fsSL https://bend-lang.com/install.sh | sh
+      - name: Add Bend to PATH
+        run: echo "$HOME/.bend/bin" >> "$GITHUB_PATH"
+      - name: Check Bend version
+        run: bend version
+      - name: Run math tests
+        run: bend tests/test_math.bend
+      - name: Build and run memory FFI tests
+        run: |
+          mkdir -p build
+          bend tests/test_mem.bend -o build/test_mem.c
+          clang -std=c11 -O2 -I native build/test_mem.c native/mem_handle.c native/mem_sys.c -lpthread -lm -o build/test_mem
+          ./build/test_mem
+      - name: Build and run arena tests
+        run: |
+          mkdir -p build
+          bend tests/test_arena.bend -o build/test_arena.c
+          clang -std=c11 -O2 -I native build/test_arena.c native/mem_handle.c native/mem_sys.c -lpthread -lm -o build/test_arena
+          ./build/test_arena
+      - name: Build and run pool tests
+        run: |
+          mkdir -p build
+          bend tests/test_pool.bend -o build/test_pool.c
+          clang -std=c11 -O2 -I native build/test_pool.c native/mem_handle.c native/mem_sys.c -lpthread -lm -o build/test_pool
+          ./build/test_pool
+      - name: Build and run typed buffer tests
+        run: |
+          mkdir -p build
+          bend tests/test_buffer.bend -o build/test_buffer.c
+          clang -std=c11 -O2 -I native build/test_buffer.c native/mem_handle.c native/mem_sys.c -lpthread -lm -o build/test_buffer
+          ./build/test_buffer
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test native layer
+        run: |
+          make test
+          clang -std=c11 -Wall -Wextra -Werror -I native tests/test_sys.c native/mem_sys.c -o /tmp/test_sys
+          /tmp/test_sys
