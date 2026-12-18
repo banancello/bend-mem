@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-#define POOL_SLOT_BITS 10u
+#define POOL_SLOT_BITS 11u
 #define POOL_SLOT_MASK ((1u << POOL_SLOT_BITS) - 1u)
 #define POOL_GENERATION_MAX (UINT32_MAX >> POOL_SLOT_BITS)
 
