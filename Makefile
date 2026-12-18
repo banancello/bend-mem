@@ -21,7 +21,7 @@ test: build/mem_sys.o build/mem_handle.o
 test-bend:
 	bend tests/test_math.bend
 
- test-arena:
+test-arena:
 	mkdir -p build
 	bend tests/test_arena.bend -o build/test_arena.c
 	clang -std=c11 -O2 -I native build/test_arena.c native/mem_handle.c native/mem_sys.c -lpthread -lm -o build/test_arena
