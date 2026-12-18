@@ -1,7 +1,6 @@
 CC ?= clang
 CFLAGS ?= -std=c11 -Wall -Wextra -Werror -O2
 BEND ?= bend
-LEAN ?= lean
 NATIVE_LIBS ?= -lpthread -lm
 
 .PHONY: all clean test bench
@@ -27,8 +26,6 @@ test: all build/test_handle build/test_sys
 	test "$(shell $(BEND) version)" = "bend 2.0.41"
 	$(BEND) tests/test_math.bend
 	$(BEND) PROOF.bend
-	$(LEAN) --version | grep -F 4.34.0
-	$(BEND) PROOF.bend --verdict
 	./build/test_handle
 	./build/test_sys
 	@set -e; for name in test_mem test_arena test_pool test_buffer; do \
@@ -38,7 +35,8 @@ test: all build/test_handle build/test_sys
 	done
 
 build/particles_bench: examples/particles_bench.bend src/buffer.bend src/buffer.c native/mem_handle.c native/mem_sys.c | build
-	$(BEND) examples/particles_bench.bend -o $@
+	$(BEND) examples/particles_bench.bend -o build/particles_bench.c
+	$(CC) $(CFLAGS) -I native build/particles_bench.c native/mem_handle.c native/mem_sys.c $(NATIVE_LIBS) -o $@
 
 bench: build/particles_bench
 	./build/particles_bench

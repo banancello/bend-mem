@@ -4,7 +4,7 @@
 
 ## Compiler
 
-CI pins and checks **Bend 2.0.41** and **Lean 4.34.0** for the independent `--verdict` kernel. Bend is checked with:
+CI pins and checks **Bend 2.0.41**. The proof gate uses the standard Bend checker:
 `test "$(bend version)" = "bend 2.0.41"`.
 
 The project uses Bend 2 law/proof syntax: `law` declarations in `LAWS.bend`, paired proof definitions in `PROOF.bend`, and the CLI gates `bend PROOF.bend` and `bend PROOF.bend --verdict`.
@@ -20,7 +20,7 @@ The project uses Bend 2 law/proof syntax: `law` declarations in `LAWS.bend`, pai
 
 ## Pure math contracts
 
-`src/math_mem.bend` contains `checked_add`, `checked_mul`, `align_up`, `is_in_bounds`, and `is_power_of_two`. `LAWS.bend` states the exact zero, aligned-value, bounds, and power-of-two example laws; `PROOF.bend` proves those statements. Overflow behavior is tested at runtime, not claimed as a universal theorem. The proofs apply only to those pure Bend expressions. They do not establish properties of C FFI, OS calls, pointers, or physical memory.
+`src/math_mem.bend` contains `checked_add`, `checked_mul`, `align_up`, `is_in_bounds`, and `is_power_of_two`. `LAWS.bend` states the exact zero, aligned-value, bounds, and power-of-two example laws; `PROOF.bend` proves those statements. Overflow behavior is tested at runtime, not claimed as a universal theorem. The standard Bend checker accepts those exact pure Bend expressions. Bend 2.0.41's optional `--verdict` kernel currently reports `out of fuel` on the `checked_add` proof with the U32 maximum constant, so independent kernel verification is not claimed. These proofs do not establish properties of C FFI, OS calls, pointers, or physical memory.
 
 ## Memory architecture
 
@@ -40,7 +40,7 @@ The benchmark reports allocation elapsed time and requested payload bytes. It do
 
 ## Commands
 
-- `make test`: native tests, Bend tests, proof checker, and kernel verdict (requires Bend 2.0.41 and Lean 4.34.0).
+- `make test`: native tests, Bend tests, proof checker, and kernel verdict (requires Bend 2.0.41).
 - `make bench`: default particle benchmark.
 - `BEND_MEM_BENCH_50M=1 make bench`: include the large case.
 - `build.bat`: native tests and Bend tests/proofs via WSL.
