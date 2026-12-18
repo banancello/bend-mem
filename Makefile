@@ -1,6 +1,7 @@
 CC ?= clang
 CFLAGS ?= -std=c11 -Wall -Wextra -Werror -O2
 BEND ?= bend
+LEAN ?= lean
 NATIVE_LIBS ?= -lpthread -lm
 
 .PHONY: all clean test bench
@@ -26,6 +27,7 @@ test: all build/test_handle build/test_sys
 	test "$(shell $(BEND) version)" = "bend 2.0.41"
 	$(BEND) tests/test_math.bend
 	$(BEND) PROOF.bend
+	$(LEAN) --version | grep -F 4.34.0
 	$(BEND) PROOF.bend --verdict
 	./build/test_handle
 	./build/test_sys

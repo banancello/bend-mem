@@ -19,6 +19,12 @@ jobs:
         run: curl -fsSL https://bend-lang.com/install.sh | sh
       - name: Add Bend to PATH
         run: echo "$HOME/.bend/bin" >> "$GITHUB_PATH"
+      - name: Install Lean 4.34.0
+        run: curl -fsSL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.34.0
+      - name: Add Lean to PATH
+        run: echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Check Lean version
+        run: lean --version | grep -F "4.34.0"
       - name: Pin Bend compiler version
         run: test "$(bend version)" = "bend 2.0.41"
       - name: Run math tests
@@ -60,5 +66,9 @@ jobs:
         run: curl -fsSL https://bend-lang.com/install.sh | sh
       - name: Add Bend to PATH
         run: echo "$HOME/.bend/bin" >> "$GITHUB_PATH"
+      - name: Install Lean 4.34.0
+        run: curl -fsSL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.34.0
+      - name: Add Lean to PATH
+        run: echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Build and test project
         run: BEND="$HOME/.bend/bin/bend" make test
