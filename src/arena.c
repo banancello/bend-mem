@@ -61,7 +61,7 @@ static int arena_lookup(uint32_t handle, ArenaEntry** out_entry)
     return 0;
 }
 
-#ifdef CID(Arena.create)
+#ifdef CID(create)
 
 Term arena_create_run(Env e, Term* f, IoWork* w)
 {
@@ -105,12 +105,12 @@ Term arena_create_run(Env e, Term* f, IoWork* w)
 
 static void __attribute__((constructor)) arena_create_use(void)
 {
-    io_eff(CID(Arena.create), arena_create_run);
+    io_eff(CID(create), arena_create_run);
 }
 
 #endif
 
-#ifdef CID(Arena.alloc)
+#ifdef CID(alloc)
 
 Term arena_alloc_run(Env e, Term* f, IoWork* w)
 {
@@ -144,12 +144,12 @@ Term arena_alloc_run(Env e, Term* f, IoWork* w)
 
 static void __attribute__((constructor)) arena_alloc_use(void)
 {
-    io_eff(CID(Arena.alloc), arena_alloc_run);
+    io_eff(CID(alloc), arena_alloc_run);
 }
 
 #endif
 
-#ifdef CID(Arena.checkpoint)
+#ifdef CID(checkpoint)
 
 Term arena_checkpoint_run(Env e, Term* f, IoWork* w)
 {
@@ -168,12 +168,12 @@ Term arena_checkpoint_run(Env e, Term* f, IoWork* w)
 
 static void __attribute__((constructor)) arena_checkpoint_use(void)
 {
-    io_eff(CID(Arena.checkpoint), arena_checkpoint_run);
+    io_eff(CID(checkpoint), arena_checkpoint_run);
 }
 
 #endif
 
-#ifdef CID(Arena.restore_raw)
+#ifdef CID(restore_raw)
 
 Term arena_restore_raw_run(Env e, Term* f, IoWork* w)
 {
@@ -197,12 +197,12 @@ Term arena_restore_raw_run(Env e, Term* f, IoWork* w)
 
 static void __attribute__((constructor)) arena_restore_raw_use(void)
 {
-    io_eff(CID(Arena.restore_raw), arena_restore_raw_run);
+    io_eff(CID(restore_raw), arena_restore_raw_run);
 }
 
 #endif
 
-#ifdef CID(Arena.reset)
+#ifdef CID(reset)
 
 Term arena_reset_run(Env e, Term* f, IoWork* w)
 {
@@ -220,12 +220,12 @@ Term arena_reset_run(Env e, Term* f, IoWork* w)
 
 static void __attribute__((constructor)) arena_reset_use(void)
 {
-    io_eff(CID(Arena.reset), arena_reset_run);
+    io_eff(CID(reset), arena_reset_run);
 }
 
 #endif
 
-#ifdef CID(Arena.destroy)
+#ifdef CID(destroy)
 
 Term arena_destroy_run(Env e, Term* f, IoWork* w)
 {
@@ -258,7 +258,7 @@ Term arena_destroy_run(Env e, Term* f, IoWork* w)
 
 static void __attribute__((constructor)) arena_destroy_use(void)
 {
-    io_eff(CID(Arena.destroy), arena_destroy_run);
+    io_eff(CID(destroy), arena_destroy_run);
 }
 
 #endif
