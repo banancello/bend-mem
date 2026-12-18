@@ -48,7 +48,7 @@ def align_up(value: Nat, alignment: Nat) -> MathResult:
       remainder = Nat.mod(value, alignment)
       match remainder:
         case 0n:
-          MathValid{value}
+          checked_add(value, 0n)
         case 1n+r:
           increment = Nat.sub(alignment, remainder)
           checked_add(value, increment)
