@@ -60,3 +60,27 @@ def is_in_bounds(+offset: Nat, size: Nat, +total: Nat) -> Bool:
     case True{}:
       remaining = Nat.sub(total, offset)
       Nat.is_le(size, remaining)
+
+def checked_mul(+a: Nat, +b: Nat) -> MathResult:
+
+  a_ok = Nat.is_le(a, 4294967295n)
+  match a_ok:
+    case False{}:
+      MathInvalid{}
+    case True{}:
+      b_ok = Nat.is_le(b, 4294967295n)
+      match b_ok:
+        case False{}:
+          MathInvalid{}
+        case True{}:
+          match a:
+            case 0n:
+              MathValid{value: 0n}
+            case 1n+p:
+              limit = Nat.div(4294967295n, a)
+              within_limit = Nat.is_le(b, limit)
+              match within_limit:
+                case False{}:
+                  MathInvalid{}
+                case True{}:
+                  MathValid{value: Nat.mul(a, b)}
