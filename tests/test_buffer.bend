@@ -32,12 +32,15 @@ def check_equal_f32_result(equal: Bool) -> IO(Unit):
 def check_equal_f32(actual: F32, expected: F32) -> IO(Unit):
   check_equal_f32_result(F32.is_eq(actual, expected))
 
-def check_equal(actual: U32, expected: U32) -> IO(Unit):
-  match U32.is_eq(actual, expected):
+def check_equal_result(equal: Bool) -> IO(Unit):
+  match equal:
     case True{}:
       IO.pure(Unit, Unit{})
     case False{}:
       IO.die(Unit, 1, "buffer word mismatch")
+
+def check_equal(actual: U32, expected: U32) -> IO(Unit):
+  check_equal_result(U32.is_eq(actual, expected))
 
 def main() -> IO(Unit):
   do IO<Unit>:
