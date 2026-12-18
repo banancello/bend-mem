@@ -112,9 +112,12 @@ def main() -> IO(Unit):
   finish_tests(
     Bool.and(
       test_power_of_two(),
-      Bool.and(test_alignment(),
-        test_checked_add(),
-        Bool.and(test_checked_mul(), Bool.and(test_align_up(), test_bounds()))
+      Bool.and(
+        test_alignment(),
+        Bool.and(
+          test_checked_add(),
+          Bool.and(test_checked_mul(), Bool.and(test_align_up(), test_bounds()))
+        )
       )
     )
   )
