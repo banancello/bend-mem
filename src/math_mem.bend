@@ -6,23 +6,6 @@ MathInvalid{}
 
 MathValid{value: Nat}
 
-def is_power_of_two(n: Nat) -> Bool:
-
-  match n:
-    case 0n:
-      False{}
-    case 1n+p:
-      match p:
-        case 0n:
-          True{}
-        case 1n+q:
-          remainder = Nat.mod(n, 2n)
-          match remainder:
-            case 0n:
-              is_power_of_two(Nat.div(n, 2n))
-            case 1n:
-              False{}
-
 def is_aligned(value: Nat, alignment: Nat) -> Bool:
 
   match alignment:
