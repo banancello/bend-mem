@@ -267,7 +267,7 @@ Term buffer_destroy_run(Env e, Term* f, IoWork* w)
         return buffer_result(e, w, 0, code);
     BendMemStatus status = bend_mem_handle_free(entry->memory);
     if (status != BEND_MEM_OK)
-        return buffer_result(e, w, EIO, EIO);
+        return buffer_result(e, w, 0, EIO);
     entry->memory = 0;
     entry->components = 0;
     entry->active = 0;
