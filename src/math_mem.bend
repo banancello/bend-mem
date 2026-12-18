@@ -1,10 +1,8 @@
 import Base
 
 type MathResult is Data:
-
-MathInvalid{}
-
-MathValid{value: Nat}
+  MathInvalid{}
+  MathValid{value: Nat}
 
 def is_aligned(value: Nat, +alignment: Nat) -> Bool:
 
