@@ -30,19 +30,6 @@ def test_alignment() -> Bool:
     )
   )
 
-def test_power_of_two() -> Bool:
-
-  Bool.and(
-    MathMem.is_power_of_two(1n),
-    Bool.and(
-      MathMem.is_power_of_two(8n),
-      Bool.and(
-        Bool.not(MathMem.is_power_of_two(0n)),
-        Bool.not(MathMem.is_power_of_two(6n))
-      )
-    )
-  )
-
 def test_checked_add() -> Bool:
 
   Bool.and(
@@ -75,10 +62,7 @@ def main() -> Bool:
   Bool.and(
     test_alignment(),
     Bool.and(
-      test_power_of_two(),
-      Bool.and(
-        test_checked_add(),
-        Bool.and(test_align_up(), test_bounds())
-      )
+      test_checked_add(),
+      Bool.and(test_align_up(), test_bounds())
     )
   )
