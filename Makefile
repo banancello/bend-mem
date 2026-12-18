@@ -1,22 +1,45 @@
-CC ?= gcc
+CC ?= clang
 CFLAGS ?= -std=c11 -Wall -Wextra -Werror -O2
+BEND ?= bend
+NATIVE_LIBS ?= -lpthread -lm
 
-.PHONY: all clean test
+.PHONY: all clean test bench
 
 all: build/mem_sys.o build/mem_handle.o
 
-build/mem_sys.o: native/mem_sys.c native/mem_sys.h
+build:
 	mkdir -p build
-	$(CC) $(CFLAGS) -c native/mem_sys.c -o build/mem_sys.o
 
-build/mem_handle.o: native/mem_handle.c native/mem_handle.h native/mem_sys.h
-	mkdir -p build
-	$(CC) $(CFLAGS) -I native -c native/mem_handle.c -o build/mem_handle.o
+build/mem_sys.o: native/mem_sys.c native/mem_sys.h | build
+	$(CC) $(CFLAGS) -c native/mem_sys.c -o $@
 
-test: build/mem_sys.o build/mem_handle.o
-	$(CC) $(CFLAGS) -I native tests/test_handle.c build/mem_handle.o build/mem_sys.o -o /tmp/test_handle
-	/tmp/test_handle
-	rm -f /tmp/test_handle
+build/mem_handle.o: native/mem_handle.c native/mem_handle.h native/mem_sys.h | build
+	$(CC) $(CFLAGS) -I native -c native/mem_handle.c -o $@
+
+build/test_handle: tests/test_handle.c build/mem_handle.o build/mem_sys.o
+	$(CC) $(CFLAGS) -I native $^ -o $@
+
+build/test_sys: tests/test_sys.c build/mem_sys.o
+	$(CC) $(CFLAGS) -I native $^ -o $@
+
+test: all build/test_handle build/test_sys
+	$(BEND) version
+	$(BEND) tests/test_math.bend
+	$(BEND) PROOF.bend
+	$(BEND) PROOF.bend --verdict
+	./build/test_handle
+	./build/test_sys
+	@set -e; for name in test_mem test_arena test_pool test_buffer; do \
+		$(BEND) tests/$$name.bend -o build/$$name.c; \
+		$(CC) $(CFLAGS) -I native build/$$name.c native/mem_handle.c native/mem_sys.c $(NATIVE_LIBS) -o build/$$name; \
+		./build/$$name; \
+	done
+
+build/particles_bench: examples/particles_bench.bend src/buffer.bend src/buffer.c native/mem_handle.c native/mem_sys.c | build
+	$(BEND) examples/particles_bench.bend -o $@
+
+bench: build/particles_bench
+	./build/particles_bench
 
 clean:
 	rm -rf build

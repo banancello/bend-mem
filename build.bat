@@ -1,6 +1,8 @@
 @echo off
 setlocal
 
+if /I "%1"=="bench" goto benchmark
+
 if not exist build mkdir build
 
 where cl >nul 2>nul
@@ -52,5 +54,15 @@ set "WSL_ROOT="
 for /f "delims=" %%I in ('wsl wslpath -u "%CD%"') do set "WSL_ROOT=%%I"
 if not defined WSL_ROOT exit /b 1
 
-wsl bash -lc "set -e; cd '%WSL_ROOT%'; bend version; bend tests/test_math.bend; mkdir -p build; CC=$(command -v clang || command -v gcc); test -n $CC; for name in test_mem test_arena test_pool test_buffer; do bend tests/$name.bend -o build/$name.c; $CC -std=c11 -O2 -I native build/$name.c native/mem_handle.c native/mem_sys.c -lpthread -lm -o build/$name; ./build/$name; done"
+wsl bash -lc "set -e; cd '%WSL_ROOT%'; test \"$(bend version)\" = \"bend 2.0.41\"; bend tests/test_math.bend; bend PROOF.bend; bend PROOF.bend --verdict; mkdir -p build; CC=$(command -v clang || command -v gcc); test -n \"$CC\"; for name in test_mem test_arena test_pool test_buffer; do bend tests/$name.bend -o build/$name.c; $CC -std=c11 -Wall -Wextra -Werror -O2 -I native build/$name.c native/mem_handle.c native/mem_sys.c -lpthread -lm -o build/$name; ./build/$name; done"
+exit /b %errorlevel%
+
+:benchmark
+where wsl >nul 2>nul
+if errorlevel 1 exit /b 1
+set "WSL_ROOT="
+for /f "delims=" %%I in ('wsl wslpath -u "%CD%"') do set "WSL_ROOT=%%I"
+if not defined WSL_ROOT exit /b 1
+set "WSLENV=%WSLENV%:BEND_MEM_BENCH_50M/u"
+wsl bash -lc "set -e; cd '%WSL_ROOT%'; test \"$(bend version)\" = \"bend 2.0.41\"; mkdir -p build; bend examples/particles_bench.bend -o build/particles_bench; ./build/particles_bench"
 exit /b %errorlevel%
