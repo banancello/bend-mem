@@ -252,7 +252,7 @@ Term buffer_write_mat4_component_run(Env e, Term* f, IoWork* w)
     size_t index = (size_t)element * 16u + component;
     BendMemStatus status = bend_mem_handle_write(entry->memory, index * sizeof(value), &value, sizeof(value));
     if (status != BEND_MEM_OK)
-        return buffer_result(e, w, term_pak(CID(Unit), 0), 0);
+        return buffer_result(e, w, 0, EIO);
     return buffer_result(e, w, term_pak(CID(Unit), 0), 0);
 }
 static void __attribute__((constructor)) buffer_write_mat4_component_use(void) { io_eff(CID(write_mat4_component), buffer_write_mat4_component_run); }
