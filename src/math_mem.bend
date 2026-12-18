@@ -73,10 +73,11 @@ def checked_mul(+a: Nat, +b: Nat) -> MathResult:
         case False{}:
           MathInvalid{}
         case True{}:
-          match a:
-            case 0n:
+          a_is_zero = Nat.is_eq(a, 0n)
+          match a_is_zero:
+            case True{}:
               MathValid{value: 0n}
-            case 1n+p:
+            case False{}:
               limit = Nat.div(4294967295n, a)
               within_limit = Nat.is_le(b, limit)
               match within_limit:
