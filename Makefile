@@ -29,11 +29,18 @@ test: all build/test_handle build/test_sys
 	$(BEND) PROOF.bend
 	./build/test_handle
 	./build/test_sys
-	@set -e; for name in test_mem test_arena test_pool test_buffer; do \
-		$(BEND) tests/$$name.bend -o build/$$name.c; \
-		$(CC) $(BEND_CFLAGS) -I native build/$name.c native/mem_handle.c native/mem_sys.c $(NATIVE_LIBS) -o build/$$name; \
-		./build/$$name; \
-	done
+	$(BEND) tests/test_mem.bend -o build/test_mem.c
+	$(CC) $(BEND_CFLAGS) -I native build/test_mem.c native/mem_handle.c native/mem_sys.c $(NATIVE_LIBS) -o build/test_mem
+	./build/test_mem
+	$(BEND) tests/test_arena.bend -o build/test_arena.c
+	$(CC) $(BEND_CFLAGS) -I native build/test_arena.c native/mem_handle.c native/mem_sys.c $(NATIVE_LIBS) -o build/test_arena
+	./build/test_arena
+	$(BEND) tests/test_pool.bend -o build/test_pool.c
+	$(CC) $(BEND_CFLAGS) -I native build/test_pool.c native/mem_handle.c native/mem_sys.c $(NATIVE_LIBS) -o build/test_pool
+	./build/test_pool
+	$(BEND) tests/test_buffer.bend -o build/test_buffer.c
+	$(CC) $(BEND_CFLAGS) -I native build/test_buffer.c native/mem_handle.c native/mem_sys.c $(NATIVE_LIBS) -o build/test_buffer
+	./build/test_buffer
 
 build/particles_bench: examples/particles_bench.bend src/buffer.bend src/buffer.c native/mem_handle.c native/mem_sys.c | build
 	$(BEND) examples/particles_bench.bend -o build/particles_bench.c
