@@ -49,7 +49,7 @@ def test_checked_mul() -> Bool:
       is_valid_value(MathMem.checked_mul(4294967295n, 1n), 4294967295n),
       Bool.and(
         is_invalid(MathMem.checked_mul(4294967295n, 2n)),
-        is_invalid(MathMem.checked_mul(4294967296n, 0n))
+        is_invalid(MathMem.checked_mul(Nat.add(4294967295n, 1n), 0n))
       )
     )
   )
