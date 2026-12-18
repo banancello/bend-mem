@@ -123,7 +123,8 @@ Term arena_alloc_run(Env e, Term* f, IoWork* w)
     if (code != 0) {
         return arena_result(e, w, 0, code);
     }
-    if (size == 0 || alignment == 0) {
+    if (size == 0 || alignment == 0 ||
+        (alignment & (alignment - 1u)) != 0) {
         return arena_result(e, w, 0, EINVAL);
     }
 
