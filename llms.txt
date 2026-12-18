@@ -1,44 +1,54 @@
 # bend-mem
 
-> Verifiable arena and pool allocators for Bend 2; target release 1.0.
+> Arena and fixed-size pool allocators with typed buffers for Bend 2; release 1.0.
 
-## 1.0 scope
+## Compiler
 
-The project targets arena and fixed-size pool allocators for use from Bend 2.
-The planned arena API includes linear allocation, alignment,
-checkpoint/restore, constant-time reset, and destruction. The planned pool
-uses fixed-size slots, a free list, generational handles, double-free
-protection, and explicit handling of generation overflow.
+CI pins and checks **Bend 2.0.41**. The proof gate uses the standard Bend checker:
+`test "$(bend version)" = "bend 2.0.41"`.
 
-The README also describes a verified math core, bounds-checked buffer access
-for `U32`, `F32`, `Vec3`, and `Mat4`, basic allocation counters, debug checks,
-tests, and reproducible benchmarks. These are 1.0 project scope, not claims
-that every component is implemented or verified in the current repository.
+The project uses Bend 2 law/proof syntax: `law` declarations in `LAWS.bend`, paired proof definitions in `PROOF.bend`, and the CLI proof gate `bend PROOF.bend`.
 
-## Native system API
+## Architecture
 
-`native/mem_sys.h` declares `sys_alloc_raw`, `sys_free_raw`, and `sys_zero_mem`.
-They return these `BendMemStatus` values:
+- `src/*.bend`: Bend APIs and pure mathematical functions.
+- `src/*.c`: C FFI implementations for arena, pool, typed buffers, and memory.
+- `native/mem_sys.h`, `native/mem_sys.c`: raw OS memory allocation, zeroing, and release.
+- `native/mem_handle.h`, `native/mem_handle.c`: opaque 64-bit handles and checked memory operations.
+- `tests/`: Bend and native C unit/integration tests.
+- `examples/particles_bench.bend`: SoA allocation benchmark.
 
-- `BEND_MEM_OK` (`0`): operation succeeded.
-- `BEND_MEM_ERR_INVALID_ARG` (`1`): a required pointer is null or a size is
-  zero.
-- `BEND_MEM_ERR_OUT_OF_MEMORY` (`2`): raw allocation failed.
-- `BEND_MEM_ERR_FREE_FAILED` (`3`): releasing the raw allocation failed.
+## Pure math contracts
 
-The current native implementation uses `VirtualAlloc`/`VirtualFree` on Windows
-and `mmap`/`munmap` on POSIX. The API is a raw system-memory layer; it is not
-itself the arena or pool allocator.
+`src/math_mem.bend` contains `checked_add`, `checked_mul`, `align_up`, `is_in_bounds`, and `is_power_of_two`. `LAWS.bend` states the exact zero, aligned-value, bounds, and power-of-two example laws; `PROOF.bend` proves those statements. Overflow behavior is tested at runtime, not claimed as a universal theorem. The standard Bend checker accepts those exact pure Bend expressions. Bend 2.0.41's optional `--verdict` kernel currently reports `out of fuel` on the `checked_add` proof with the U32 maximum constant, so independent kernel verification is not claimed. These proofs do not establish properties of C FFI, OS calls, pointers, or physical memory.
 
-## Build
+## Memory architecture
 
-- `make` or `make all`: compile `native/mem_sys.c` to `build/mem_sys.o`.
-- `make clean`: remove the `build` directory.
-- `build.bat`: create the Windows object with MSVC (`cl`) when available,
-  otherwise GCC; exits with failure if neither compiler is available.
+The raw native API returns `BendMemStatus`:
+- `BEND_MEM_OK = 0`
+- `BEND_MEM_ERR_INVALID_ARG = 1`
+- `BEND_MEM_ERR_OUT_OF_MEMORY = 2`
+- `BEND_MEM_ERR_FREE_FAILED = 3`
 
-## Deferred
+Windows uses `VirtualAlloc`/`VirtualFree`; POSIX uses `mmap`/`munmap`. The handle layer rejects invalid and stale IDs and protects against double-free. Arena and pool expose their own generation-checked IDs.
 
-- Thread safety.
-- Multi-size pools.
-- Verification with the Bend 2 compiler.
+## Benchmark
+
+The particle SoA contains two `BufferVec3` allocations: positions and velocities. Each Vec3 contains three 32-bit components, so the requested payload is 24 bytes per particle. Default runs are 100,000 and 1,000,000 particles. Set `BEND_MEM_BENCH_50M=1` to add 50,000,000 particles.
+
+The benchmark reports allocation elapsed time and requested payload bytes. It does not claim physical-memory residency or simulation throughput.
+
+## Commands
+
+- `make test`: native tests, Bend tests, and proof checker (requires Bend 2.0.41).
+- `make bench`: default particle benchmark.
+- `BEND_MEM_BENCH_50M=1 make bench`: include the large case.
+- `build.bat`: native tests and Bend tests/proofs via WSL.
+- `build.bat bench`: benchmark via WSL.
+
+## Known limitations
+
+- Thread safety is not provided.
+- Multi-size pools are not implemented.
+- Formal proofs do not cover C FFI or operating-system behavior.
+- Windows requires WSL for Bend 2; Bend itself is run in Linux CI.

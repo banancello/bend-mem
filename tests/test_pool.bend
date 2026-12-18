@@ -39,6 +39,8 @@ def main() -> IO(Unit):
   do IO<Unit>:
     bad_create : Result<&1, &1, U32 & String, U32> <- Pool.create(0, 4)
     Unit <- expect_failure_u32(bad_create)
+    oversized_capacity : Result<&1, &1, U32 & String, U32> <- Pool.create(32, 2048)
+    Unit <- expect_failure_u32(oversized_capacity)
     +pool : U32 <- IO.try(U32, Pool.create(32, 2))
     +first : U32 <- IO.try(U32, Pool.alloc(pool))
     +second : U32 <- IO.try(U32, Pool.alloc(pool))

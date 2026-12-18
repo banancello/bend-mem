@@ -4,6 +4,32 @@ type MathResult is Data:
   MathInvalid{}
   MathValid{value: Nat}
 
+def is_power_of_two_loop(+fuel: Nat, +value: Nat, +remainder: Nat) -> Bool:
+
+  match fuel:
+    case 0n:
+      False{}
+    case 1n+p:
+      match value:
+        case 0n:
+          False{}
+        case 1n:
+          True{}
+        case 1n+r:
+          match remainder:
+            case 0n:
+              is_power_of_two_loop(
+                p,
+                Nat.div(value, 2n),
+                Nat.mod(Nat.div(value, 2n), 2n)
+              )
+            case 1n+q:
+              False{}
+
+def is_power_of_two(+value: Nat) -> Bool:
+
+  is_power_of_two_loop(value, value, Nat.mod(value, 2n))
+
 def is_aligned_remainder(remainder: Nat) -> Bool:
 
   match remainder:

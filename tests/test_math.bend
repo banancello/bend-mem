@@ -17,6 +17,25 @@ def is_invalid(result: MathMem.MathResult) -> Bool:
     case MathMem.MathValid{value}:
       False{}
 
+def test_power_of_two() -> Bool:
+
+  Bool.and(
+    MathMem.is_power_of_two(1n),
+    Bool.and(
+      MathMem.is_power_of_two(2n),
+      Bool.and(
+        MathMem.is_power_of_two(1024n),
+        Bool.and(
+          Bool.not(MathMem.is_power_of_two(0n)),
+          Bool.and(
+            Bool.not(MathMem.is_power_of_two(3n)),
+            Bool.not(MathMem.is_power_of_two(6n))
+          )
+        )
+      )
+    )
+  )
+
 def test_alignment() -> Bool:
 
   Bool.and(
@@ -92,10 +111,13 @@ def main() -> IO(Unit):
 
   finish_tests(
     Bool.and(
-      test_alignment(),
+      test_power_of_two(),
       Bool.and(
-        test_checked_add(),
-        Bool.and(test_checked_mul(), Bool.and(test_align_up(), test_bounds()))
+        test_alignment(),
+        Bool.and(
+          test_checked_add(),
+          Bool.and(test_checked_mul(), Bool.and(test_align_up(), test_bounds()))
+        )
       )
     )
   )
