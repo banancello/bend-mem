@@ -1,0 +1,44 @@
+# bend-mem
+
+> Verifiable arena and pool allocators for Bend 2; target release 1.0.
+
+## 1.0 scope
+
+The project targets arena and fixed-size pool allocators for use from Bend 2.
+The planned arena API includes linear allocation, alignment,
+checkpoint/restore, constant-time reset, and destruction. The planned pool
+uses fixed-size slots, a free list, generational handles, double-free
+protection, and explicit handling of generation overflow.
+
+The README also describes a verified math core, bounds-checked buffer access
+for `U32`, `F32`, `Vec3`, and `Mat4`, basic allocation counters, debug checks,
+tests, and reproducible benchmarks. These are 1.0 project scope, not claims
+that every component is implemented or verified in the current repository.
+
+## Native system API
+
+`native/mem_sys.h` declares `sys_alloc_raw`, `sys_free_raw`, and `sys_zero_mem`.
+They return these `BendMemStatus` values:
+
+- `BEND_MEM_OK` (`0`): operation succeeded.
+- `BEND_MEM_ERR_INVALID_ARG` (`1`): a required pointer is null or a size is
+  zero.
+- `BEND_MEM_ERR_OUT_OF_MEMORY` (`2`): raw allocation failed.
+- `BEND_MEM_ERR_FREE_FAILED` (`3`): releasing the raw allocation failed.
+
+The current native implementation uses `VirtualAlloc`/`VirtualFree` on Windows
+and `mmap`/`munmap` on POSIX. The API is a raw system-memory layer; it is not
+itself the arena or pool allocator.
+
+## Build
+
+- `make` or `make all`: compile `native/mem_sys.c` to `build/mem_sys.o`.
+- `make clean`: remove the `build` directory.
+- `build.bat`: create the Windows object with MSVC (`cl`) when available,
+  otherwise GCC; exits with failure if neither compiler is available.
+
+## Deferred
+
+- Thread safety.
+- Multi-size pools.
+- Verification with the Bend 2 compiler.
