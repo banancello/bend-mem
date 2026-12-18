@@ -54,7 +54,7 @@ set "WSL_ROOT="
 for /f "delims=" %%I in ('wsl wslpath -u "%CD%"') do set "WSL_ROOT=%%I"
 if not defined WSL_ROOT exit /b 1
 
-wsl bash -lc "set -e; cd '%WSL_ROOT%'; test \"$(bend version)\" = \"bend 2.0.41\"; bend tests/test_math.bend; bend PROOF.bend; bend PROOF.bend --verdict; mkdir -p build; CC=$(command -v clang || command -v gcc); test -n \"$CC\"; for name in test_mem test_arena test_pool test_buffer; do bend tests/$name.bend -o build/$name.c; $CC -std=c11 -Wall -Wextra -Werror -O2 -I native build/$name.c native/mem_handle.c native/mem_sys.c -lpthread -lm -o build/$name; ./build/$name; done"
+wsl bash -lc "set -e; cd '%WSL_ROOT%'; bend version | grep -Fx 'bend 2.0.41'; bend tests/test_math.bend; bend PROOF.bend; bend PROOF.bend --verdict; mkdir -p build; CC=$(command -v clang || command -v gcc); test -n $CC; for name in test_mem test_arena test_pool test_buffer; do bend tests/$name.bend -o build/$name.c; $CC -std=c11 -Wall -Wextra -Werror -O2 -I native build/$name.c native/mem_handle.c native/mem_sys.c -lpthread -lm -o build/$name; ./build/$name; done"
 exit /b %errorlevel%
 
 :benchmark
