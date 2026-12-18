@@ -88,7 +88,7 @@ Term pool_create_run(Env e, Term* f, IoWork* w)
     uint32_t block_size = (uint32_t)f[0];
     uint32_t capacity = (uint32_t)f[1];
 
-    if (block_size == 0 || capacity == 0) {
+    if (block_size == 0 || capacity == 0 || capacity > POOL_SLOT_MASK) {
         return pool_result(e, w, 0, EINVAL);
     }
 
@@ -249,10 +249,11 @@ Term pool_destroy_run(Env e, Term* f, IoWork* w)
         return pool_result(e, w, 0, code);
     }
 
+    int first_error = 0;
     for (uint32_t i = 0; i < entry->capacity; ++i) {
         BendMemStatus status = bend_mem_handle_free(entry->blocks[i]);
-        if (status != BEND_MEM_OK) {
-            return pool_result(e, w, 0, pool_status_errno(status));
+        if (status != BEND_MEM_OK && first_error == 0) {
+            first_error = pool_status_errno(status);
         }
     }
 
@@ -261,6 +262,10 @@ Term pool_destroy_run(Env e, Term* f, IoWork* w)
         entry->retired = 1;
     } else {
         entry->generation += 1;
+    }
+
+    if (first_error != 0) {
+        return pool_result(e, w, 0, first_error);
     }
 
     return pool_result(e, w, term_pak(CID(Unit), 0), 0);
