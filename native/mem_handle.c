@@ -32,7 +32,7 @@ static BendMemStatus bend_mem_handle_lookup(
 }
 
 BendMemStatus bend_mem_handle_alloc(
-    uint64_t size_bytes,
+    size_t size_bytes,
     BendMemHandle* out_handle
 )
 {
@@ -40,6 +40,9 @@ BendMemStatus bend_mem_handle_alloc(
         return BEND_MEM_ERR_INVALID_ARG;
 
     *out_handle = 0;
+
+    if (size_bytes == 0)
+        return BEND_MEM_ERR_INVALID_ARG;
 
     size_t slot = BEND_MEM_HANDLE_CAPACITY;
     for (size_t i = 0; i < BEND_MEM_HANDLE_CAPACITY; ++i) {
@@ -53,7 +56,7 @@ BendMemStatus bend_mem_handle_alloc(
         return BEND_MEM_ERR_OUT_OF_MEMORY;
 
     void* ptr = NULL;
-    BendMemStatus status = sys_alloc_raw((size_t)size_bytes, &ptr);
+    BendMemStatus status = sys_alloc_raw(size_bytes, &ptr);
     if (status != BEND_MEM_OK)
         return status;
 
@@ -62,7 +65,7 @@ BendMemStatus bend_mem_handle_alloc(
         entry->generation = 1;
 
     entry->ptr = ptr;
-    entry->size_bytes = (size_t)size_bytes;
+    entry->size_bytes = size_bytes;
     *out_handle = ((uint64_t)entry->generation << 32) | (uint64_t)(slot + 1);
     return BEND_MEM_OK;
 }
