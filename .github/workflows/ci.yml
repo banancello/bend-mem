@@ -35,6 +35,12 @@ jobs:
           bend tests/test_pool.bend -o build/test_pool.c
           clang -std=c11 -O2 -I native build/test_pool.c native/mem_handle.c native/mem_sys.c -lpthread -lm -o build/test_pool
           ./build/test_pool
+      - name: Build and run typed buffer tests
+        run: |
+          mkdir -p build
+          bend tests/test_buffer.bend -o build/test_buffer.c
+          clang -std=c11 -O2 -I native build/test_buffer.c native/mem_handle.c native/mem_sys.c -lpthread -lm -o build/test_buffer
+          ./build/test_buffer
   native:
     runs-on: ubuntu-latest
     steps:
