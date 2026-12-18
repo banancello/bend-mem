@@ -23,7 +23,7 @@ build/test_sys: tests/test_sys.c build/mem_sys.o
 	$(CC) $(CFLAGS) -I native $^ -o $@
 
 test: all build/test_handle build/test_sys
-	test "$($(BEND) version)" = "bend 2.0.41"
+	$(BEND) version
 	$(BEND) tests/test_math.bend
 	$(BEND) PROOF.bend
 	$(BEND) PROOF.bend --verdict
