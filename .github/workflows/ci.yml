@@ -61,4 +61,4 @@ jobs:
       - name: Add Bend to PATH
         run: echo "$HOME/.bend/bin" >> "$GITHUB_PATH"
       - name: Build and test project
-        run: make test
+        run: BEND="$HOME/.bend/bin/bend" make test
