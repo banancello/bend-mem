@@ -34,7 +34,7 @@ def main() -> IO(Unit):
   do IO<Unit>:
     bad_create : Result<&1, &1, U32 & String, U32> <- Arena.create(0)
     Unit <- expect_failure_u32(bad_create)
-    handle : U32 <- IO.try(U32, Arena.create(256))
+    +handle : U32 <- IO.try(U32, Arena.create(256))
     first : U32 <- IO.try(U32, Arena.alloc(handle, 3, 1))
     Unit <- check_offset(first, 0)
     second : U32 <- IO.try(U32, Arena.alloc(handle, 8, 8))
