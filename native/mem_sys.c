@@ -26,9 +26,15 @@ BendMemStatus sys_alloc_raw(size_t size_bytes, void** out_ptr)
                              PAGE_READWRITE);
     return *out_ptr == NULL ? BEND_MEM_ERR_OUT_OF_MEMORY : BEND_MEM_OK;
 #else
-    *out_ptr = mmap(NULL, size_bytes, PROT_READ | PROT_WRITE,
-                    MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    return *out_ptr == MAP_FAILED ? BEND_MEM_ERR_OUT_OF_MEMORY : BEND_MEM_OK;
+    void* addr = mmap(NULL, size_bytes, PROT_READ | PROT_WRITE,
+                      MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (addr == MAP_FAILED) {
+        *out_ptr = NULL;
+        return BEND_MEM_ERR_OUT_OF_MEMORY;
+    }
+
+    *out_ptr = addr;
+    return BEND_MEM_OK;
 #endif
 }
 
