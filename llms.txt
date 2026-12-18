@@ -7,7 +7,7 @@
 CI pins and checks **Bend 2.0.41**. The proof gate uses the standard Bend checker:
 `test "$(bend version)" = "bend 2.0.41"`.
 
-The project uses Bend 2 law/proof syntax: `law` declarations in `LAWS.bend`, paired proof definitions in `PROOF.bend`, and the CLI gates `bend PROOF.bend` and `bend PROOF.bend --verdict`.
+The project uses Bend 2 law/proof syntax: `law` declarations in `LAWS.bend`, paired proof definitions in `PROOF.bend`, and the CLI proof gate `bend PROOF.bend`.
 
 ## Architecture
 
@@ -40,7 +40,7 @@ The benchmark reports allocation elapsed time and requested payload bytes. It do
 
 ## Commands
 
-- `make test`: native tests, Bend tests, proof checker, and kernel verdict (requires Bend 2.0.41).
+- `make test`: native tests, Bend tests, and proof checker (requires Bend 2.0.41).
 - `make bench`: default particle benchmark.
 - `BEND_MEM_BENCH_50M=1 make bench`: include the large case.
 - `build.bat`: native tests and Bend tests/proofs via WSL.
