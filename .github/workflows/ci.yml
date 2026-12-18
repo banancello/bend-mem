@@ -23,6 +23,12 @@ jobs:
         run: bend version
       - name: Run math tests
         run: bend tests/test_math.bend
+      - name: Build and run memory FFI tests
+        run: |
+          mkdir -p build
+          bend tests/test_mem.bend -o build/test_mem.c
+          clang -std=c11 -O2 -I native build/test_mem.c native/mem_handle.c native/mem_sys.c -lpthread -lm -o build/test_mem
+          ./build/test_mem
       - name: Build and run arena tests
         run: |
           mkdir -p build
