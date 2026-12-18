@@ -4,7 +4,7 @@ type MathResult is Data:
   MathInvalid{}
   MathValid{value: Nat}
 
-def is_power_of_two_loop(fuel: Nat, value: Nat, remainder: Nat) -> Bool:
+def is_power_of_two_loop(+fuel: Nat, +value: Nat, +remainder: Nat) -> Bool:
 
   match fuel:
     case 0n:
@@ -26,7 +26,7 @@ def is_power_of_two_loop(fuel: Nat, value: Nat, remainder: Nat) -> Bool:
             case 1n+q:
               False{}
 
-def is_power_of_two(value: Nat) -> Bool:
+def is_power_of_two(+value: Nat) -> Bool:
 
   is_power_of_two_loop(value, value, Nat.mod(value, 2n))
 
