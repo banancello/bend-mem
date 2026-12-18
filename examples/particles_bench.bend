@@ -1,7 +1,7 @@
 import Base
 import ../src/buffer.bend as Buffer
 
-def run_case(count: U32) -> IO(Unit):
+def run_case(+count: U32) -> IO(Unit):
   do IO<Unit>:
     started: Nat <- IO.now()
     positions: U32 <- IO.try(U32, Buffer.create(Buffer.BufferVec3{}, count))
