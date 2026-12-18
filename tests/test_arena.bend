@@ -51,7 +51,7 @@ def main() -> IO(Unit):
     Unit <- expect_failure_u32(bad_size)
     exhausted : Result<&1, &1, U32 & String, U32> <- Arena.alloc(handle, 256, 1)
     Unit <- expect_failure_u32(exhausted)
-    other : U32 <- IO.try(U32, Arena.create(64))
+    +other : U32 <- IO.try(U32, Arena.create(64))
     cross_restore : Result<&1, &1, U32 & String, Unit> <- Arena.restore(other, checkpoint)
     Unit <- expect_failure_unit(cross_restore)
     Unit <- IO.try(Unit, Arena.reset(handle))
