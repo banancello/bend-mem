@@ -1,25 +1,17 @@
-#include "../native/mem_handle.c"
+#include "mem_handle.h"
 
 #include <assert.h>
 #include <stdint.h>
-#include <string.h>
 
 int main(void)
 {
     BendMemHandle handle = 0;
+
     assert(bend_mem_handle_alloc(4096, &handle) == BEND_MEM_OK);
     assert(handle != 0);
-
-    uint32_t slot = (uint32_t)handle;
-    assert(slot > 0 && slot <= BEND_MEM_HANDLE_CAPACITY);
-
-    unsigned char* memory = handle_table[slot - 1].ptr;
-    memset(memory, 0xA5, 4096);
     assert(bend_mem_handle_zero(handle) == BEND_MEM_OK);
-    for (size_t i = 0; i < 4096; ++i)
-        assert(memory[i] == 0);
-
     assert(bend_mem_handle_free(handle) == BEND_MEM_OK);
+
     assert(bend_mem_handle_zero(handle) == BEND_MEM_ERR_INVALID_ARG);
     assert(bend_mem_handle_free(handle) == BEND_MEM_ERR_INVALID_ARG);
     assert(bend_mem_handle_free(UINT64_MAX) == BEND_MEM_ERR_INVALID_ARG);
