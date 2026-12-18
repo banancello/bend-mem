@@ -40,6 +40,20 @@ def test_checked_add() -> Bool:
     )
   )
 
+
+def test_checked_mul() -> Bool:
+
+  Bool.and(
+    is_valid_value(MathMem.checked_mul(6n, 7n), 42n),
+    Bool.and(
+      is_valid_value(MathMem.checked_mul(4294967295n, 1n), 4294967295n),
+      Bool.and(
+        is_invalid(MathMem.checked_mul(4294967295n, 2n)),
+        is_invalid(MathMem.checked_mul(4294967296n, 0n))
+      )
+    )
+  )
+
 def test_align_up() -> Bool:
 
   Bool.and(
@@ -72,7 +86,7 @@ def main() -> IO(Unit):
     test_alignment(),
     Bool.and(
       test_checked_add(),
-      Bool.and(test_align_up(), test_bounds())
+      Bool.and(test_checked_mul(), Bool.and(test_align_up(), test_bounds()))
     )
   )
   match passed:
