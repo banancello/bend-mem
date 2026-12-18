@@ -34,7 +34,10 @@ def test_checked_add() -> Bool:
 
   Bool.and(
     is_valid_value(MathMem.checked_add(20n, 22n), 42n),
-    is_invalid(MathMem.checked_add(4294967295n, 1n))
+    Bool.and(
+      is_valid_value(MathMem.checked_add(4294967294n, 1n), 4294967295n),
+      is_invalid(MathMem.checked_add(4294967295n, 1n))
+    )
   )
 
 def test_align_up() -> Bool:
@@ -43,7 +46,10 @@ def test_align_up() -> Bool:
     is_valid_value(MathMem.align_up(17n, 8n), 24n),
     Bool.and(
       is_valid_value(MathMem.align_up(16n, 8n), 16n),
-      is_invalid(MathMem.align_up(1n, 0n))
+      Bool.and(
+        is_invalid(MathMem.align_up(1n, 0n)),
+        is_invalid(MathMem.align_up(4294967295n, 8n))
+      )
     )
   )
 
@@ -53,7 +59,10 @@ def test_bounds() -> Bool:
     MathMem.is_in_bounds(8n, 8n, 16n),
     Bool.and(
       MathMem.is_in_bounds(16n, 0n, 16n),
-      Bool.not(MathMem.is_in_bounds(9n, 8n, 16n))
+      Bool.and(
+        Bool.not(MathMem.is_in_bounds(9n, 8n, 16n)),
+        Bool.not(MathMem.is_in_bounds(17n, 0n, 16n))
+      )
     )
   )
 
