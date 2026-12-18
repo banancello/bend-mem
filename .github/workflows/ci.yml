@@ -52,4 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build and test native layer
-        run: make test
+        run: |
+          make test
+          clang -std=c11 -Wall -Wextra -Werror -I native tests/test_sys.c native/mem_sys.c -o /tmp/test_sys
+          /tmp/test_sys
