@@ -17,13 +17,17 @@ def expect_failure_unit(result: Result<&1, &1, U32 & String, Unit>) -> IO(Unit):
     case Done{value}:
       IO.die(Unit, 1, "expected arena operation to fail")
 
-def check_offset(actual: U32, expected: U32) -> IO(Unit):
+def check_offset_result(equal: Bool) -> IO(Unit):
 
-  match U32.is_eq(actual, expected):
+  match equal:
     case True{}:
       IO.pure(Unit, Unit{})
     case False{}:
       IO.die(Unit, 1, "arena offset mismatch")
+
+def check_offset(actual: U32, expected: U32) -> IO(Unit):
+
+  check_offset_result(U32.is_eq(actual, expected))
 
 def main() -> IO(Unit):
 
