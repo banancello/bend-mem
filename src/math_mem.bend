@@ -12,15 +12,16 @@ def is_power_of_two(n: Nat) -> Bool:
     case 0n:
       False{}
     case 1n+p:
-      match Nat.mod(n, 2n):
+      match p:
         case 0n:
-          match p:
+          True{}
+        case 1n+q:
+          remainder = Nat.mod(n, 2n)
+          match remainder:
             case 0n:
-              True{}
-            case 1n+q:
-              is_power_of_two(p)
-        case 1n:
-          False{}
+              is_power_of_two(Nat.div(n, 2n))
+            case 1n:
+              False{}
 
 def is_aligned(value: Nat, alignment: Nat) -> Bool:
 
@@ -28,7 +29,8 @@ def is_aligned(value: Nat, alignment: Nat) -> Bool:
     case 0n:
       False{}
     case 1n+p:
-      match Nat.mod(value, alignment):
+      remainder = Nat.mod(value, alignment)
+      match remainder:
         case 0n:
           True{}
         case 1n+r:
@@ -47,7 +49,8 @@ def checked_add(a: Nat, b: Nat) -> MathResult:
           MathInvalid{}
         case True{}:
           limit = Nat.sub(4294967295n, b)
-          match Nat.is_le(a, limit):
+          within_limit = Nat.is_le(a, limit)
+          match within_limit:
             case False{}:
               MathInvalid{}
             case True{}:
@@ -69,7 +72,8 @@ def align_up(value: Nat, alignment: Nat) -> MathResult:
 
 def is_in_bounds(offset: Nat, size: Nat, total: Nat) -> Bool:
 
-  match Nat.is_le(offset, total):
+  offset_valid = Nat.is_le(offset, total)
+  match offset_valid:
     case False{}:
       False{}
     case True{}:
