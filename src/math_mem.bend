@@ -26,7 +26,7 @@ def checked_add_limit(+a: Nat, +b: Nat, within_limit: Bool) -> MathResult:
     case False{}:
       MathInvalid{}
     case True{}:
-      MathValid{value: Nat.add(a, b)}
+      MathValid{Nat.add(a, b)}
 
 def checked_add_b(+a: Nat, +b: Nat, b_ok: Bool) -> MathResult:
 
@@ -85,7 +85,7 @@ def checked_mul_limit(+a: Nat, +b: Nat, within_limit: Bool) -> MathResult:
     case False{}:
       MathInvalid{}
     case True{}:
-      MathValid{value: Nat.mul(a, b)}
+      MathValid{Nat.mul(a, b)}
 
 def checked_mul_nonzero(+a: Nat, +b: Nat) -> MathResult:
 
@@ -96,7 +96,7 @@ def checked_mul_zero(+a: Nat, +b: Nat, a_is_zero: Bool) -> MathResult:
 
   match a_is_zero:
     case True{}:
-      MathValid{value: 0n}
+      MathValid{0n}
     case False{}:
       checked_mul_nonzero(a, b)
 
