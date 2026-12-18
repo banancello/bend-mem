@@ -6,20 +6,20 @@ MathInvalid{}
 
 MathValid{value: Nat}
 
-def is_aligned(value: Nat, alignment: Nat) -> Bool:
+def is_aligned(value: Nat, +alignment: Nat) -> Bool:
 
   match alignment:
     case 0n:
       False{}
     case 1n+p:
-      remainder = Nat.mod(value, alignment)
+      remainder = Nat.mod(value, 1n+p)
       match remainder:
         case 0n:
           True{}
         case 1n+r:
           False{}
 
-def checked_add(a: Nat, b: Nat) -> MathResult:
+def checked_add(+a: Nat, +b: Nat) -> MathResult:
 
   a_ok = Nat.is_le(a, 4294967295n)
   match a_ok:
@@ -39,13 +39,13 @@ def checked_add(a: Nat, b: Nat) -> MathResult:
             case True{}:
               MathValid{value: Nat.add(a, b)}
 
-def align_up(value: Nat, alignment: Nat) -> MathResult:
+def align_up(+value: Nat, +alignment: Nat) -> MathResult:
 
   match alignment:
     case 0n:
       MathInvalid{}
     case 1n+p:
-      remainder = Nat.mod(value, alignment)
+      remainder = Nat.mod(value, 1n+p)
       match remainder:
         case 0n:
           checked_add(value, 0n)
@@ -53,7 +53,7 @@ def align_up(value: Nat, alignment: Nat) -> MathResult:
           increment = Nat.sub(alignment, remainder)
           checked_add(value, increment)
 
-def is_in_bounds(offset: Nat, size: Nat, total: Nat) -> Bool:
+def is_in_bounds(+offset: Nat, size: Nat, +total: Nat) -> Bool:
 
   offset_valid = Nat.is_le(offset, total)
   match offset_valid:
