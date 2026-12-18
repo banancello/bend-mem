@@ -15,6 +15,20 @@ def expect_failure_unit(result: Result<&1, &1, U32 & String, Unit>) -> IO(Unit):
     case Done{value}:
       IO.die(Unit, 1, "expected buffer operation to fail")
 
+def expect_failure_f32(result: Result<&1, &1, U32 & String, F32>) -> IO(Unit):
+  match result:
+    case Fail{error}:
+      IO.pure(Unit, Unit{})
+    case Done{value}:
+      IO.die(Unit, 1, "expected typed float operation to fail")
+
+def check_equal_f32(actual: F32, expected: F32) -> IO(Unit):
+  match F32.is_eq(actual, expected):
+    case True{}:
+      IO.pure(Unit, Unit{})
+    case False{}:
+      IO.die(Unit, 1, "buffer float mismatch")
+
 def check_equal(actual: U32, expected: U32) -> IO(Unit):
   match U32.is_eq(actual, expected):
     case True{}:
@@ -47,6 +61,25 @@ def main() -> IO(Unit):
     Unit <- IO.try(Unit, Buffer.write_word(mat4, 15, 9))
     mvalue : U32 <- IO.try(U32, Buffer.read_word(mat4, 15))
     Unit <- check_equal(mvalue, 9)
+    +f32_typed : U32 <- IO.try(U32, Buffer.create(Buffer.BufferF32{}, 2))
+    Unit <- IO.try(Unit, Buffer.write_f32(f32_typed, 1, 1.5))
+    typed_float : F32 <- IO.try(F32, Buffer.read_f32(f32_typed, 1))
+    Unit <- check_equal_f32(typed_float, 1.5)
+    bad_f32_index : Result<&1, &1, U32 & String, F32> <- Buffer.read_f32(f32_typed, 2)
+    Unit <- expect_failure_f32(bad_f32_index)
+    bad_f32_kind : Result<&1, &1, U32 & String, F32> <- Buffer.read_f32(u32, 0)
+    Unit <- expect_failure_f32(bad_f32_kind)
+    Unit <- IO.try(Unit, Buffer.destroy(f32_typed))
+    Unit <- IO.try(Unit, Buffer.write_vec3_component(vec3, 1, 2, 2.5))
+    vec3_float : F32 <- IO.try(F32, Buffer.read_vec3_component(vec3, 1, 2))
+    Unit <- check_equal_f32(vec3_float, 2.5)
+    bad_vec3_component : Result<&1, &1, U32 & String, F32> <- Buffer.read_vec3_component(vec3, 0, 3)
+    Unit <- expect_failure_f32(bad_vec3_component)
+    Unit <- IO.try(Unit, Buffer.write_mat4_component(mat4, 0, 15, 3.25))
+    mat4_float : F32 <- IO.try(F32, Buffer.read_mat4_component(mat4, 0, 15))
+    Unit <- check_equal_f32(mat4_float, 3.25)
+    bad_mat4_component : Result<&1, &1, U32 & String, F32> <- Buffer.read_mat4_component(mat4, 0, 16)
+    Unit <- expect_failure_f32(bad_mat4_component)
     Unit <- IO.try(Unit, Buffer.destroy(f32))
     Unit <- IO.try(Unit, Buffer.destroy(vec3))
     Unit <- IO.try(Unit, Buffer.destroy(mat4))
