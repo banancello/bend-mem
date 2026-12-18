@@ -54,7 +54,17 @@ static uint32_t buffer_width(uint32_t kind)
 #ifdef CID(create)
 Term buffer_create_run(Env e, Term* f, IoWork* w)
 {
-    uint32_t kind = (uint32_t)f[0];
+    uint32_t kind = 0;
+    if (f[0] == term_pak(CID(BufferU32), 0))
+        kind = 0;
+    else if (f[0] == term_pak(CID(BufferF32), 0))
+        kind = 1;
+    else if (f[0] == term_pak(CID(BufferVec3), 0))
+        kind = 2;
+    else if (f[0] == term_pak(CID(BufferMat4), 0))
+        kind = 3;
+    else
+        return buffer_result(e, w, 0, EINVAL);
     uint32_t count = (uint32_t)f[1];
     uint32_t width = buffer_width(kind);
     if (width == 0 || count == 0 || count > UINT32_MAX / width)
