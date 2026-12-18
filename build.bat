@@ -64,5 +64,5 @@ set "WSL_ROOT="
 for /f "delims=" %%I in ('wsl wslpath -u "%CD%"') do set "WSL_ROOT=%%I"
 if not defined WSL_ROOT exit /b 1
 set "WSLENV=%WSLENV%:BEND_MEM_BENCH_50M/u"
-wsl bash -lc "set -e; cd '%WSL_ROOT%'; test \"$(bend version)\" = \"bend 2.0.41\"; mkdir -p build; bend examples/particles_bench.bend -o build/particles_bench; ./build/particles_bench"
+wsl bash -lc "set -e; cd '%WSL_ROOT%'; bend version | grep -Fx 'bend 2.0.41'; mkdir -p build; bend examples/particles_bench.bend -o build/particles_bench; ./build/particles_bench"
 exit /b %errorlevel%
