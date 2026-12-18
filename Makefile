@@ -1,6 +1,7 @@
 CC ?= clang
 CFLAGS ?= -std=c11 -Wall -Wextra -Werror -O2
 BEND ?= bend
+BEND_CFLAGS ?= -std=c11 -O2
 NATIVE_LIBS ?= -lpthread -lm
 
 .PHONY: all clean test bench
@@ -30,13 +31,13 @@ test: all build/test_handle build/test_sys
 	./build/test_sys
 	@set -e; for name in test_mem test_arena test_pool test_buffer; do \
 		$(BEND) tests/$$name.bend -o build/$$name.c; \
-		$(CC) $(CFLAGS) -I native build/$$name.c native/mem_handle.c native/mem_sys.c $(NATIVE_LIBS) -o build/$$name; \
+		$(CC) $(BEND_CFLAGS) -I native build/$name.c native/mem_handle.c native/mem_sys.c $(NATIVE_LIBS) -o build/$$name; \
 		./build/$$name; \
 	done
 
 build/particles_bench: examples/particles_bench.bend src/buffer.bend src/buffer.c native/mem_handle.c native/mem_sys.c | build
 	$(BEND) examples/particles_bench.bend -o build/particles_bench.c
-	$(CC) $(CFLAGS) -I native build/particles_bench.c native/mem_handle.c native/mem_sys.c $(NATIVE_LIBS) -o $@
+	$(CC) $(BEND_CFLAGS) -I native build/particles_bench.c native/mem_handle.c native/mem_sys.c $(NATIVE_LIBS) -o $@
 
 bench: build/particles_bench
 	./build/particles_bench
