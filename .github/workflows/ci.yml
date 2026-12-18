@@ -47,10 +47,7 @@ jobs:
           clang -std=c11 -O2 -I native build/test_buffer.c native/mem_handle.c native/mem_sys.c -lpthread -lm -o build/test_buffer
           ./build/test_buffer
       - name: Build and run particle allocation benchmark
-        run: |
-          bend examples/particles_bench.bend -o build/particles_bench.c
-          clang -std=c11 -O2 -I native build/particles_bench.c native/mem_handle.c native/mem_sys.c -lpthread -lm -o build/particles_bench
-          ./build/particles_bench
+        run: make bench
   native:
     runs-on: ubuntu-latest
     steps:
