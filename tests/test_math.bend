@@ -80,17 +80,22 @@ def test_bounds() -> Bool:
     )
   )
 
-def main() -> IO(Unit):
+def finish_tests(passed: Bool) -> IO(Unit):
 
-  passed = Bool.and(
-    test_alignment(),
-    Bool.and(
-      test_checked_add(),
-      Bool.and(test_checked_mul(), Bool.and(test_align_up(), test_bounds()))
-    )
-  )
   match passed:
     case True{}:
       IO.pure(Unit, Unit{})
     case False{}:
       IO.die(Unit, 1, "math tests failed")
+
+def main() -> IO(Unit):
+
+  finish_tests(
+    Bool.and(
+      test_alignment(),
+      Bool.and(
+        test_checked_add(),
+        Bool.and(test_checked_mul(), Bool.and(test_align_up(), test_bounds()))
+      )
+    )
+  )
