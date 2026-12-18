@@ -5,13 +5,13 @@ import ./src/math_mem.bend as MathMem
 def Laws.checked_add_zero():
   {==}
 
-def Laws.checked_add_overflow():
+def Laws.checked_add_small_values():
   {==}
 
 def Laws.checked_mul_zero():
   {==}
 
-def Laws.checked_mul_overflow():
+def Laws.checked_mul_small_values():
   {==}
 
 def Laws.align_up_rounds_to_boundary():
