@@ -65,4 +65,4 @@ def main() -> IO(Unit):
     double_destroy : Result<&1, &1, U32 & String, Unit> <- Arena.destroy(handle)
     Unit <- expect_failure_unit(double_destroy)
     Unit <- IO.try(Unit, Arena.destroy(other))
-    Unit{}
+    IO.pure(Unit, Unit{})
