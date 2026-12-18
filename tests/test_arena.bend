@@ -39,7 +39,7 @@ def main() -> IO(Unit):
     Unit <- check_offset(first, 0)
     second : U32 <- IO.try(U32, Arena.alloc(handle, 8, 8))
     Unit <- check_offset(second, 8)
-    checkpoint : Arena.ArenaCheckpoint <- IO.try(Arena.ArenaCheckpoint, Arena.checkpoint(handle))
+    +checkpoint : Arena.ArenaCheckpoint <- IO.try(Arena.ArenaCheckpoint, Arena.checkpoint(handle))
     third : U32 <- IO.try(U32, Arena.alloc(handle, 16, 16))
     Unit <- check_offset(third, 16)
     Unit <- IO.try(Unit, Arena.restore(handle, checkpoint))
