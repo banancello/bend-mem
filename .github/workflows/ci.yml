@@ -29,6 +29,12 @@ jobs:
           bend tests/test_arena.bend -o build/test_arena.c
           clang -std=c11 -O2 -I native build/test_arena.c native/mem_handle.c native/mem_sys.c -lpthread -lm -o build/test_arena
           ./build/test_arena
+      - name: Build and run pool tests
+        run: |
+          mkdir -p build
+          bend tests/test_pool.bend -o build/test_pool.c
+          clang -std=c11 -O2 -I native build/test_pool.c native/mem_handle.c native/mem_sys.c -lpthread -lm -o build/test_pool
+          ./build/test_pool
   native:
     runs-on: ubuntu-latest
     steps:
