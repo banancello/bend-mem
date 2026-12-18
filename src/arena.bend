@@ -18,7 +18,7 @@ def restore_raw(handle: U32, checkpoint_arena: U32, checkpoint_offset: U32) -> I
 def restore(handle: U32, checkpoint: ArenaCheckpoint) -> IO(Result<&1, &1, U32 & String, Unit>):
   match checkpoint:
     case Checkpoint{checkpoint_arena, checkpoint_offset}:
-      Arena.restore_raw(handle, checkpoint_arena, checkpoint_offset)
+      restore_raw(handle, checkpoint_arena, checkpoint_offset)
 
 def reset(handle: U32) -> IO(Result<&1, &1, U32 & String, Unit>):
   import "./arena.c"
