@@ -1,7 +1,7 @@
 CC ?= gcc
 CFLAGS ?= -std=c11 -Wall -Wextra -Werror -O2
 
-.PHONY: all clean test test-bend test-arena
+.PHONY: all clean test test-bend test-arena test-pool
 
 all: build/mem_sys.o build/mem_handle.o
 
@@ -26,6 +26,12 @@ test-arena:
 	bend tests/test_arena.bend -o build/test_arena.c
 	clang -std=c11 -O2 -I native build/test_arena.c native/mem_handle.c native/mem_sys.c -lpthread -lm -o build/test_arena
 	./build/test_arena
+
+test-pool:
+	mkdir -p build
+	bend tests/test_pool.bend -o build/test_pool.c
+	clang -std=c11 -O2 -I native build/test_pool.c native/mem_handle.c native/mem_sys.c -lpthread -lm -o build/test_pool
+	./build/test_pool
 
 clean:
 	rm -rf build
