@@ -20,7 +20,7 @@ The project uses Bend 2 law/proof syntax: `law` declarations in `LAWS.bend`, pai
 
 ## Pure math contracts
 
-`src/math_mem.bend` contains `checked_add`, `checked_mul`, `align_up`, `is_in_bounds`, and `is_power_of_two`. `LAWS.bend` states the exact zero, small-value, alignment, bounds, and power-of-two example laws; `PROOF.bend` proves those statements. Overflow behavior is tested at runtime, not claimed as a universal theorem. The proofs apply only to those pure Bend expressions. They do not establish properties of C FFI, OS calls, pointers, or physical memory.
+`src/math_mem.bend` contains `checked_add`, `checked_mul`, `align_up`, `is_in_bounds`, and `is_power_of_two`. `LAWS.bend` states the exact zero, aligned-value, bounds, and power-of-two example laws; `PROOF.bend` proves those statements. Overflow behavior is tested at runtime, not claimed as a universal theorem. The proofs apply only to those pure Bend expressions. They do not establish properties of C FFI, OS calls, pointers, or physical memory.
 
 ## Memory architecture
 

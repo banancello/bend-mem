@@ -21,7 +21,7 @@ Verifiable arena and fixed-size pool allocators for Bend 2. Target release: **1.
 
 ## Formal properties
 
-The proof suite is checked with **Bend 2.0.41**. It proves the stated concrete mathematical laws for `checked_add`, `checked_mul`, `align_up`, `is_in_bounds`, and `is_power_of_two`, covering zero identities, small arithmetic examples, alignment, exact bounds, and power-of-two classification. Overflow rejection is covered by runtime unit tests, not claimed as a universal theorem.
+The proof suite is checked with **Bend 2.0.41**. It proves the stated concrete mathematical laws for `checked_add`, `checked_mul`, `align_up`, `is_in_bounds`, and `is_power_of_two`, covering zero identities, aligned-value preservation, exact bounds, and power-of-two classification. Nonzero overflow and rounding behavior are covered by runtime unit tests, not claimed as universal theorems.
 
 These proofs concern only the pure Bend definitions and the exact laws stated in `LAWS.bend`. They do not prove C FFI behavior, pointer validity, allocator correctness, operating-system calls, or physical memory availability. Those layers are covered by native and integration tests.
 
