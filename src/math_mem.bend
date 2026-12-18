@@ -4,7 +4,7 @@ type MathResult is Data:
   MathInvalid{}
   MathValid{value: Nat}
 
-def is_power_of_two(+value: Nat) -> Bool:
+def is_power_of_two_loop(value: Nat, remainder: Nat) -> Bool:
 
   match value:
     case 0n:
@@ -12,12 +12,18 @@ def is_power_of_two(+value: Nat) -> Bool:
     case 1n:
       True{}
     case 1n+r:
-      remainder = Nat.mod(value, 2n)
       match remainder:
         case 0n:
-          is_power_of_two(Nat.div(value, 2n))
+          is_power_of_two_loop(
+            Nat.div(value, 2n),
+            Nat.mod(Nat.div(value, 2n), 2n)
+          )
         case 1n+p:
           False{}
+
+def is_power_of_two(value: Nat) -> Bool:
+
+  is_power_of_two_loop(value, Nat.mod(value, 2n))
 
 def is_aligned_remainder(remainder: Nat) -> Bool:
 
