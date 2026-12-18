@@ -7,8 +7,8 @@ def run_case(count: U32) -> IO(Unit):
     positions: U32 <- IO.try(U32, Buffer.create(Buffer.BufferVec3{}, count))
     velocities: U32 <- IO.try(U32, Buffer.create(Buffer.BufferVec3{}, count))
     finished: Nat <- IO.now()
-    elapsed = Nat.sub(finished, started)
-    bytes = Nat.mul(U32.to_nat(count), 24n)
+    elapsed: Nat = Nat.sub(finished, started)
+    bytes: Nat = Nat.mul(U32.to_nat(count), 24n)
     IO.print(
       "particles=" ++ U32.show(count) ++
       " payload_bytes=" ++ Nat.show(bytes) ++
