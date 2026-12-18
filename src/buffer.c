@@ -136,6 +136,128 @@ Term buffer_write_word_run(Env e, Term* f, IoWork* w)
 static void __attribute__((constructor)) buffer_write_word_use(void) { io_eff(CID(write_word), buffer_write_word_run); }
 #endif
 
+#ifdef CID(read_f32)
+Term buffer_read_f32_run(Env e, Term* f, IoWork* w)
+{
+    BufferEntry* entry = NULL;
+    int code = buffer_lookup((uint32_t)f[0], &entry);
+    uint32_t index = (uint32_t)f[1];
+    if (code != 0)
+        return buffer_result(e, w, 0, code);
+    if (entry->kind != 1 || index >= entry->components)
+        return buffer_result(e, w, 0, EINVAL);
+    uint32_t value = 0;
+    BendMemStatus status = bend_mem_handle_read(entry->memory, (size_t)index * sizeof(value), &value, sizeof(value));
+    if (status != BEND_MEM_OK)
+        return buffer_result(e, w, 0, EIO);
+    return buffer_result(e, w, (Term)value, 0);
+}
+static void __attribute__((constructor)) buffer_read_f32_use(void) { io_eff(CID(read_f32), buffer_read_f32_run); }
+#endif
+
+#ifdef CID(write_f32)
+Term buffer_write_f32_run(Env e, Term* f, IoWork* w)
+{
+    BufferEntry* entry = NULL;
+    int code = buffer_lookup((uint32_t)f[0], &entry);
+    uint32_t index = (uint32_t)f[1];
+    uint32_t value = (uint32_t)f[2];
+    if (code != 0)
+        return buffer_result(e, w, 0, code);
+    if (entry->kind != 1 || index >= entry->components)
+        return buffer_result(e, w, 0, EINVAL);
+    BendMemStatus status = bend_mem_handle_write(entry->memory, (size_t)index * sizeof(value), &value, sizeof(value));
+    if (status != BEND_MEM_OK)
+        return buffer_result(e, w, 0, EIO);
+    return buffer_result(e, w, term_pak(CID(Unit), 0), 0);
+}
+static void __attribute__((constructor)) buffer_write_f32_use(void) { io_eff(CID(write_f32), buffer_write_f32_run); }
+#endif
+
+#ifdef CID(read_vec3_component)
+Term buffer_read_vec3_component_run(Env e, Term* f, IoWork* w)
+{
+    BufferEntry* entry = NULL;
+    int code = buffer_lookup((uint32_t)f[0], &entry);
+    uint32_t element = (uint32_t)f[1];
+    uint32_t component = (uint32_t)f[2];
+    if (code != 0)
+        return buffer_result(e, w, 0, code);
+    if (entry->kind != 2 || component >= 3 || element >= entry->components / 3)
+        return buffer_result(e, w, 0, EINVAL);
+    uint32_t value = 0;
+    size_t index = (size_t)element * 3u + component;
+    BendMemStatus status = bend_mem_handle_read(entry->memory, index * sizeof(value), &value, sizeof(value));
+    if (status != BEND_MEM_OK)
+        return buffer_result(e, w, 0, EIO);
+    return buffer_result(e, w, (Term)value, 0);
+}
+static void __attribute__((constructor)) buffer_read_vec3_component_use(void) { io_eff(CID(read_vec3_component), buffer_read_vec3_component_run); }
+#endif
+
+#ifdef CID(write_vec3_component)
+Term buffer_write_vec3_component_run(Env e, Term* f, IoWork* w)
+{
+    BufferEntry* entry = NULL;
+    int code = buffer_lookup((uint32_t)f[0], &entry);
+    uint32_t element = (uint32_t)f[1];
+    uint32_t component = (uint32_t)f[2];
+    uint32_t value = (uint32_t)f[3];
+    if (code != 0)
+        return buffer_result(e, w, 0, code);
+    if (entry->kind != 2 || component >= 3 || element >= entry->components / 3)
+        return buffer_result(e, w, 0, EINVAL);
+    size_t index = (size_t)element * 3u + component;
+    BendMemStatus status = bend_mem_handle_write(entry->memory, index * sizeof(value), &value, sizeof(value));
+    if (status != BEND_MEM_OK)
+        return buffer_result(e, w, 0, EIO);
+    return buffer_result(e, w, term_pak(CID(Unit), 0), 0);
+}
+static void __attribute__((constructor)) buffer_write_vec3_component_use(void) { io_eff(CID(write_vec3_component), buffer_write_vec3_component_run); }
+#endif
+
+#ifdef CID(read_mat4_component)
+Term buffer_read_mat4_component_run(Env e, Term* f, IoWork* w)
+{
+    BufferEntry* entry = NULL;
+    int code = buffer_lookup((uint32_t)f[0], &entry);
+    uint32_t element = (uint32_t)f[1];
+    uint32_t component = (uint32_t)f[2];
+    if (code != 0)
+        return buffer_result(e, w, 0, code);
+    if (entry->kind != 3 || component >= 16 || element >= entry->components / 16)
+        return buffer_result(e, w, 0, EINVAL);
+    uint32_t value = 0;
+    size_t index = (size_t)element * 16u + component;
+    BendMemStatus status = bend_mem_handle_read(entry->memory, index * sizeof(value), &value, sizeof(value));
+    if (status != BEND_MEM_OK)
+        return buffer_result(e, w, 0, EIO);
+    return buffer_result(e, w, (Term)value, 0);
+}
+static void __attribute__((constructor)) buffer_read_mat4_component_use(void) { io_eff(CID(read_mat4_component), buffer_read_mat4_component_run); }
+#endif
+
+#ifdef CID(write_mat4_component)
+Term buffer_write_mat4_component_run(Env e, Term* f, IoWork* w)
+{
+    BufferEntry* entry = NULL;
+    int code = buffer_lookup((uint32_t)f[0], &entry);
+    uint32_t element = (uint32_t)f[1];
+    uint32_t component = (uint32_t)f[2];
+    uint32_t value = (uint32_t)f[3];
+    if (code != 0)
+        return buffer_result(e, w, 0, code);
+    if (entry->kind != 3 || component >= 16 || element >= entry->components / 16)
+        return buffer_result(e, w, 0, EINVAL);
+    size_t index = (size_t)element * 16u + component;
+    BendMemStatus status = bend_mem_handle_write(entry->memory, index * sizeof(value), &value, sizeof(value));
+    if (status != BEND_MEM_OK)
+        return buffer_result(e, w, term_pak(CID(Unit), 0), 0);
+    return buffer_result(e, w, term_pak(CID(Unit), 0), 0);
+}
+static void __attribute__((constructor)) buffer_write_mat4_component_use(void) { io_eff(CID(write_mat4_component), buffer_write_mat4_component_run); }
+#endif
+
 #ifdef CID(destroy)
 Term buffer_destroy_run(Env e, Term* f, IoWork* w)
 {
