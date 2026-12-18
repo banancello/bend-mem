@@ -12,7 +12,7 @@ typedef uint64_t BendMemHandle;
 
 #define BEND_MEM_HANDLE_CAPACITY 1024u
 
-BendMemStatus bend_mem_handle_alloc(uint64_t size_bytes, BendMemHandle* out_handle);
+BendMemStatus bend_mem_handle_alloc(size_t size_bytes, BendMemHandle* out_handle);
 BendMemStatus bend_mem_handle_zero(BendMemHandle handle);
 BendMemStatus bend_mem_handle_free(BendMemHandle handle);
 
