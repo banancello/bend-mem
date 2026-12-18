@@ -67,7 +67,7 @@ def main() -> IO(Unit):
     Unit <- check_equal_f32(typed_float, 1.5)
     bad_f32_index : Result<&1, &1, U32 & String, F32> <- Buffer.read_f32(f32_typed, 2)
     Unit <- expect_failure_f32(bad_f32_index)
-    bad_f32_kind : Result<&1, &1, U32 & String, F32> <- Buffer.read_f32(u32, 0)
+    bad_f32_kind : Result<&1, &1, U32 & String, F32> <- Buffer.read_f32(vec3, 0)
     Unit <- expect_failure_f32(bad_f32_kind)
     Unit <- IO.try(Unit, Buffer.destroy(f32_typed))
     Unit <- IO.try(Unit, Buffer.write_vec3_component(vec3, 1, 2, 2.5))
