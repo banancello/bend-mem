@@ -25,10 +25,10 @@ def check_not_reused_slot(actual: U32, retired: U32) -> IO(Unit):
 def show_entity(label: String, entity: U32, slot: U32) -> IO(Unit):
   IO.print(label ++ " handle=" ++ U32.show(entity) ++ " slot=" ++ U32.show(slot))
 
-def update_slots(remaining: U32, done: Bool, world: U32, hp: U32, pos: U32, found: U32) -> IO(Unit):
+def update_slot(done: Bool, hp: U32, pos: U32, found: U32) -> IO(Unit):
   match done:
     case True{}:
-      IO.print("query: complete")
+      IO.print("query: no matching slot")
     case False{}:
       do IO<Unit>:
         old_hp: U32 <- IO.try(U32, Buffer.read_word(hp, found))
@@ -36,8 +36,13 @@ def update_slots(remaining: U32, done: Bool, world: U32, hp: U32, pos: U32, foun
         old_x: F32 <- IO.try(F32, Buffer.read_vec3_component(pos, found, 0))
         Unit <- IO.try(Unit, Buffer.write_vec3_component(pos, found, 0, F32.add(old_x, 1.0)))
         IO.print("query slot=" ++ U32.show(found) ++ " hp=" ++ U32.show(U32.sub(old_hp, 1)) ++ " position.x advanced")
-        next: U32 <- IO.try(U32, Ecs.query_next(world, U32.add(found, 1), 3, 0, 0, 0))
-        update_slots(U32.sub(remaining, 1), U32.is_eq(next, 4294967295), world, hp, pos, next)
+
+def show_query_done(done: Bool) -> IO(Unit):
+  match done:
+    case True{}:
+      IO.print("query: complete")
+    case False{}:
+      IO.print("query: unexpected additional match")
 
 def handle_reused(same: Bool) -> IO(Unit):
   match same:
@@ -87,7 +92,13 @@ def main() -> IO(Unit):
 
     IO.print("turn update: query requires HP + POS")
     first: U32 <- IO.try(U32, Ecs.query_next(world, 0, 3, 0, 0, 0))
-    Unit <- update_slots(2048, U32.is_eq(first, 4294967295), world, hp, pos, first)
+    Unit <- update_slot(U32.is_eq(first, 4294967295), hp, pos, first)
+    second: U32 <- IO.try(U32, Ecs.query_next(world, U32.add(first, 1), 3, 0, 0, 0))
+    Unit <- update_slot(U32.is_eq(second, 4294967295), hp, pos, second)
+    third: U32 <- IO.try(U32, Ecs.query_next(world, U32.add(second, 1), 3, 0, 0, 0))
+    Unit <- update_slot(U32.is_eq(third, 4294967295), hp, pos, third)
+    final: U32 <- IO.try(U32, Ecs.query_next(world, U32.add(third, 1), 3, 0, 0, 0))
+    Unit <- show_query_done(U32.is_eq(final, 4294967295))
     Unit <- IO.try(Unit, Ecs.despawn(world, goblin))
     pending: U32 <- IO.try(U32, Ecs.is_alive(world, goblin))
     IO.print("Goblin despawned; is_alive before flush=" ++ U32.show(pending))
