@@ -12,24 +12,25 @@ def comp_pos() -> U32:
 def comp_enemy() -> U32:
   2
 
-def check_not_reused_slot(actual: U32, retired: U32) -> IO(Unit):
-  same: Bool = U32.is_eq(actual, retired)
+def handle_not_reused(same: Bool) -> IO(Unit):
   match same:
     case True{}:
       IO.die(Unit, 1, "retired slot reused before flush")
     case False{}:
       IO.print("pending-retired slot remains unavailable before flush")
 
+def check_not_reused_slot(actual: U32, retired: U32) -> IO(Unit):
+  handle_not_reused(U32.is_eq(actual, retired))
+
 def show_entity(label: String, entity: U32, slot: U32) -> IO(Unit):
   IO.print(label ++ " handle=" ++ U32.show(entity) ++ " slot=" ++ U32.show(slot))
 
-def update_slots(world: U32, hp: U32, pos: U32, start: U32) -> IO(Unit):
-  do IO<Unit>:
-    found: U32 <- IO.try(U32, Ecs.query_next(world, start, 3, 0, 0, 0))
-    match U32.is_eq(found, 4294967295):
-      case True{}:
-        IO.print("query: complete")
-      case False{}:
+def update_found(done: Bool, world: U32, hp: U32, pos: U32, found: U32) -> IO(Unit):
+  match done:
+    case True{}:
+      IO.print("query: complete")
+    case False{}:
+      do IO<Unit>:
         old_hp: U32 <- IO.try(U32, Buffer.read_word(hp, found))
         Unit <- IO.try(Unit, Buffer.write_word(hp, found, U32.sub(old_hp, 1)))
         old_x: F32 <- IO.try(F32, Buffer.read_vec3_component(pos, found, 0))
@@ -37,13 +38,27 @@ def update_slots(world: U32, hp: U32, pos: U32, start: U32) -> IO(Unit):
         IO.print("query slot=" ++ U32.show(found) ++ " hp=" ++ U32.show(U32.sub(old_hp, 1)) ++ " position.x advanced")
         update_slots(world, hp, pos, U32.add(found, 1))
 
-def check_reused_slot(actual: U32, expected: U32) -> IO(Unit):
-  same: Bool = U32.is_eq(actual, expected)
+def update_slots(world: U32, hp: U32, pos: U32, start: U32) -> IO(Unit):
+  do IO<Unit>:
+    found: U32 <- IO.try(U32, Ecs.query_next(world, start, 3, 0, 0, 0))
+    update_found(U32.is_eq(found, 4294967295), world, hp, pos, found)
+
+def handle_reused(same: Bool) -> IO(Unit):
   match same:
     case True{}:
       IO.print("generation advanced; freed Goblin slot reused")
     case False{}:
       IO.die(Unit, 1, "replacement did not reuse Goblin slot")
+
+def check_reused_slot(actual: U32, expected: U32) -> IO(Unit):
+  handle_reused(U32.is_eq(actual, expected))
+
+def handle_stale(stale: Result<&1, &1, U32 & String, U32>) -> IO(Unit):
+  match stale:
+    case Fail{error}:
+      IO.print("flush complete; old Goblin handle is invalid")
+    case Done{value}:
+      IO.die(Unit, 1, "old Goblin handle unexpectedly remained valid")
 
 def main() -> IO(Unit):
   do IO<Unit>:
@@ -87,11 +102,7 @@ def main() -> IO(Unit):
     +replacement: U32 <- IO.try(U32, Ecs.spawn(world))
     replacement_slot: U32 <- IO.try(U32, Ecs.slot(world, replacement))
     stale: Result<&1, &1, U32 & String, U32> <- Ecs.is_alive(world, goblin)
-    match stale:
-      case Fail{error}:
-        IO.print("flush complete; old Goblin handle is invalid")
-      case Done{value}:
-        IO.die(Unit, 1, "old Goblin handle unexpectedly remained valid")
+    Unit <- handle_stale(stale)
     Unit <- check_reused_slot(replacement_slot, goblin_slot)
     IO.print("replacement handle=" ++ U32.show(replacement) ++ " slot=" ++ U32.show(replacement_slot) ++ " (Goblin slot reused)")
     Unit <- IO.try(Unit, Ecs.destroy_world(world))
