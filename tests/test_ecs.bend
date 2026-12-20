@@ -25,12 +25,15 @@ def check_equal_result(equal: Bool) -> IO(Unit):
 def check_equal(actual: U32, expected: U32) -> IO(Unit):
   check_equal_result(U32.is_eq(actual, expected))
 
-def check_not_equal(actual: U32, expected: U32) -> IO(Unit):
-  match U32.is_eq(actual, expected):
+def check_not_equal_result(equal: Bool) -> IO(Unit):
+  match equal:
     case False{}:
       IO.pure(Unit, Unit{})
     case True{}:
       IO.die(Unit, 1, "ECS handle did not change")
+
+def check_not_equal(actual: U32, expected: U32) -> IO(Unit):
+  check_not_equal_result(U32.is_eq(actual, expected))
 
 def spawn_many(world: U32, count: U32) -> IO(Unit):
   match U32.is_eq(count, 2048):
