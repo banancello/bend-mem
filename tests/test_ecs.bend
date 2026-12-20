@@ -35,7 +35,7 @@ def check_not_equal_result(equal: Bool) -> IO(Unit):
 def check_not_equal(actual: U32, expected: U32) -> IO(Unit):
   check_not_equal_result(U32.is_eq(actual, expected))
 
-def spawn_many_step(world: U32, count: U32, done: Bool) -> IO(Unit):
+@unsafe def spawn_many_step(world: U32, count: U32, done: Bool) -> IO(Unit):
   match done:
     case True{}:
       IO.pure(Unit, Unit{})
@@ -46,7 +46,7 @@ def spawn_many_step(world: U32, count: U32, done: Bool) -> IO(Unit):
         Unit <- spawn_many_step(world, U32.sub(count, 1), U32.is_eq(U32.sub(count, 1), 0))
         IO.pure(Unit, Unit{})
 
-def check_component_ids_step(world: U32, entity: U32, comp_id: U32, done: Bool) -> IO(Unit):
+@unsafe def check_component_ids_step(world: U32, entity: U32, comp_id: U32, done: Bool) -> IO(Unit):
   match done:
     case True{}:
       IO.pure(Unit, Unit{})
