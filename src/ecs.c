@@ -24,8 +24,8 @@ extern void io_eff(uint32_t cid, Term (*run)(Env, Term*, IoWork*));
 #define ECS_ENTITY_CAPACITY (ECS_SLOT_MASK + 1u)
 #define ECS_MAX_WORLDS 16u
 
-/* Handles use 11 low slot bits and 21 high generation bits. */
- /* A nonzero generation keeps handle zero invalid while all 2048 slots remain addressable. */
+/* Handles use 11 low zero-based slot bits and 21 high generation bits. */
+/* A nonzero generation keeps handle zero invalid while all 2048 slots remain addressable. */
 /* Retired pending entities are flushed; max-generation slots become permanent tombstones. */
 /* The world table is capped at 16 entries to bound static storage. */
 
