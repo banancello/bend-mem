@@ -1,5 +1,5 @@
 import Base
-import ../src/ecs.bend
+import ../src/ecs.bend as Ecs
 
 def expect_failure_u32(result: Result<&1, &1, U32 & String, U32>) -> IO(Unit):
   match result:
