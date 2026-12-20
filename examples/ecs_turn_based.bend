@@ -35,7 +35,7 @@ def update_slot(done: Bool, hp: U32, pos: U32, found: U32) -> IO(Unit):
         Unit <- IO.try(Unit, Buffer.write_word(hp, found, U32.sub(old_hp, 1)))
         old_x: F32 <- IO.try(F32, Buffer.read_vec3_component(pos, found, 0))
         Unit <- IO.try(Unit, Buffer.write_vec3_component(pos, found, 0, F32.add(old_x, 1.0)))
-        IO.print("query slot=" ++ U32.show(found) ++ " hp=" ++ U32.show(U32.sub(old_hp, 1)) ++ " position.x advanced")
+        IO.print("query slot=" ++ U32.show(found) ++ " HP reduced; position.x advanced")
 
 def show_query_done(done: Bool) -> IO(Unit):
   match done:
