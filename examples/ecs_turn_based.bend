@@ -1,0 +1,76 @@
+import Base
+import ../src/ecs.bend as Ecs
+import ../src/buffer.bend as Buffer
+import ../src/arena.bend as Arena
+
+def show_entity(label: String, entity: U32, slot: U32) -> IO(Unit):
+  IO.print(label ++ " handle=" ++ U32.show(entity) ++ " slot=" ++ U32.show(slot))
+
+def update_slots(world: U32, hp: U32, pos: U32, start: U32) -> IO(Unit):
+  do IO<Unit>:
+    found: U32 <- IO.try(U32, Ecs.query_next(world, start, 3, 0, 0, 0))
+    match U32.is_eq(found, 4294967295):
+      case True{}:
+        IO.print("query: complete")
+      case False{}:
+        old_hp: U32 <- IO.try(U32, Buffer.read_word(hp, found))
+        Unit <- IO.try(Unit, Buffer.write_word(hp, found, U32.sub(old_hp, 1)))
+        old_x: F32 <- IO.try(F32, Buffer.read_vec3_component(pos, found, 0))
+        Unit <- IO.try(Unit, Buffer.write_vec3_component(pos, found, 0, F32.add(old_x, 1.0)))
+        IO.print("query slot=" ++ U32.show(found) ++ " hp=" ++ U32.show(U32.sub(old_hp, 1)) ++ " x=" ++ F32.show(F32.add(old_x, 1.0)))
+        update_slots(world, hp, pos, U32.add(found, 1))
+
+def main() -> IO(Unit):
+  do IO<Unit>:
+    +world: U32 <- IO.try(U32, Ecs.create_world())
+    +hp: U32 <- IO.try(U32, Buffer.create(Buffer.BufferU32{}, 2048))
+    +pos: U32 <- IO.try(U32, Buffer.create(Buffer.BufferVec3{}, 2048))
+    +events: U32 <- IO.try(U32, Arena.create(4096))
+    event_offset: U32 <- IO.try(U32, Arena.alloc(events, 64, 8))
+    IO.print("world created; hp and pos buffers=2048; event arena=4096 offset=" ++ U32.show(event_offset))
+
+    +warrior: U32 <- IO.try(U32, Ecs.spawn(world))
+    +wizard: U32 <- IO.try(U32, Ecs.spawn(world))
+    +goblin: U32 <- IO.try(U32, Ecs.spawn(world))
+    warrior_slot: U32 <- IO.try(U32, Ecs.attach(world, warrior, 0))
+    Unit <- IO.try(Unit, Ecs.attach(world, warrior, 1))
+    wizard_slot: U32 <- IO.try(U32, Ecs.attach(world, wizard, 0))
+    Unit <- IO.try(Unit, Ecs.attach(world, wizard, 1))
+    goblin_slot: U32 <- IO.try(U32, Ecs.attach(world, goblin, 0))
+    Unit <- IO.try(Unit, Ecs.attach(world, goblin, 1))
+    Unit <- IO.try(Unit, Ecs.attach(world, goblin, 2))
+    Unit <- IO.try(Unit, Buffer.write_word(hp, warrior_slot, 100))
+    Unit <- IO.try(Unit, Buffer.write_word(hp, wizard_slot, 70))
+    Unit <- IO.try(Unit, Buffer.write_word(hp, goblin_slot, 40))
+    Unit <- IO.try(Unit, Buffer.write_vec3_component(pos, warrior_slot, 0, 0.0))
+    Unit <- IO.try(Unit, Buffer.write_vec3_component(pos, wizard_slot, 0, 4.0))
+    Unit <- IO.try(Unit, Buffer.write_vec3_component(pos, goblin_slot, 0, 8.0))
+    Unit <- show_entity("Warrior", warrior, warrior_slot)
+    Unit <- show_entity("Wizard", wizard, wizard_slot)
+    Unit <- show_entity("Goblin", goblin, goblin_slot)
+
+    IO.print("turn update: query requires HP + POS")
+    Unit <- update_slots(world, hp, pos, 0)
+    Unit <- IO.try(Unit, Ecs.despawn(world, goblin))
+    pending: U32 <- IO.try(U32, Ecs.is_alive(world, goblin))
+    IO.print("Goblin despawned; is_alive before flush=" ++ U32.show(pending))
+    +before_flush: U32 <- IO.try(U32, Ecs.spawn(world))
+    before_slot: U32 <- IO.try(U32, Ecs.slot(world, before_flush))
+    IO.print("spawn before flush uses slot=" ++ U32.show(before_slot) ++ " (Goblin slot=" ++ U32.show(goblin_slot) ++ ")")
+    Unit <- IO.try(Unit, Ecs.despawn(world, before_flush))
+    Unit <- IO.try(Unit, Ecs.flush_world(world))
+    +replacement: U32 <- IO.try(U32, Ecs.spawn(world))
+    replacement_slot: U32 <- IO.try(U32, Ecs.slot(world, replacement))
+    stale: Result<&1, &1, U32 & String, U32> <- Ecs.is_alive(world, goblin)
+    match stale:
+      case Fail{error}:
+        IO.print("flush complete; old Goblin handle is invalid")
+      case Done{value}:
+        IO.die(Unit, 1, "old Goblin handle unexpectedly remained valid")
+    IO.print("replacement handle=" ++ U32.show(replacement) ++ " slot=" ++ U32.show(replacement_slot))
+    Unit <- IO.try(Unit, Ecs.destroy_world(world))
+    Unit <- IO.try(Unit, Buffer.destroy(hp))
+    Unit <- IO.try(Unit, Buffer.destroy(pos))
+    Unit <- IO.try(Unit, Arena.destroy(events))
+    IO.print("resources released; ECS turn example passed")
+    IO.pure(Unit, Unit{})
