@@ -1,4 +1,4 @@
-CC ?= clang
+CC = clang
 CFLAGS ?= -std=c11 -Wall -Wextra -Werror -O2
 BEND ?= bend
 BEND_CFLAGS ?= -std=c11 -O2
@@ -41,6 +41,9 @@ test: all build/test_handle build/test_sys
 	$(BEND) tests/test_buffer.bend -o build/test_buffer.c
 	$(CC) $(BEND_CFLAGS) -I native build/test_buffer.c native/mem_handle.c native/mem_sys.c $(NATIVE_LIBS) -o build/test_buffer
 	./build/test_buffer
+	$(BEND) tests/test_ecs.bend -o build/test_ecs.c
+	$(CC) $(BEND_CFLAGS) -I native build/test_ecs.c native/mem_handle.c native/mem_sys.c $(NATIVE_LIBS) -o build/test_ecs
+	./build/test_ecs
 
 build/particles_bench: examples/particles_bench.bend src/buffer.bend src/buffer.c native/mem_handle.c native/mem_sys.c | build
 	$(BEND) examples/particles_bench.bend -o build/particles_bench.c
