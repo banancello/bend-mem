@@ -12,7 +12,8 @@ typedef struct IoWork {
     int code;
     const char* text;
 } IoWork;
-#define CID(name) 0
+#define C_ID(x) 0
+#define CID C_ID
 extern Term io_res(Env e, IoWork* w, Term value);
 extern Term term_pak(uint32_t cid, uint32_t value);
 extern void io_eff(uint32_t cid, Term (*run)(Env, Term*, IoWork*));
@@ -238,7 +239,7 @@ static void __attribute__((constructor)) ecs_is_alive_use(void)
 }
 #endif
 
-#ifdef CID(entity_slot)
+#ifdef CID(slot)
 Term ecs_slot_run(Env e, Term* f, IoWork* w)
 {
     EcsWorld* world = NULL;
@@ -251,9 +252,9 @@ Term ecs_slot_run(Env e, Term* f, IoWork* w)
         return ecs_result(e, w, 0, EINVAL);
     return ecs_result(e, w, (Term)index, 0);
 }
-static void __attribute__((constructor)) ecs_entity_slot_use(void)
+static void __attribute__((constructor)) ecs_slot_use(void)
 {
-    io_eff(CID(entity_slot), ecs_slot_run);
+    io_eff(CID(slot), ecs_slot_run);
 }
 #endif
 
@@ -298,7 +299,7 @@ static void __attribute__((constructor)) ecs_detach_use(void)
 }
 #endif
 
-#ifdef CID(has_component)
+#ifdef CID(has)
 Term ecs_has_run(Env e, Term* f, IoWork* w)
 {
     EcsWorld* world = NULL;
@@ -311,9 +312,9 @@ Term ecs_has_run(Env e, Term* f, IoWork* w)
         return ecs_result(e, w, 0, EINVAL);
     return ecs_result(e, w, (Term)((entity->component_mask >> comp_id) & 1u), 0);
 }
-static void __attribute__((constructor)) ecs_has_component_use(void)
+static void __attribute__((constructor)) ecs_has_use(void)
 {
-    io_eff(CID(has_component), ecs_has_run);
+    io_eff(CID(has), ecs_has_run);
 }
 #endif
 
