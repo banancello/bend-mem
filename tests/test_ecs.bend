@@ -65,6 +65,13 @@ def check_not_equal(actual: U32, expected: U32) -> IO(Unit):
         Unit <- check_component_ids_step(world, entity, U32.sub(comp_id, 1), U32.is_eq(U32.sub(comp_id, 1), 0))
         IO.pure(Unit, Unit{})
 
+def attach_check(+world: U32, +entity: U32, comp_id: U32) -> IO(Unit):
+  do IO<Unit>:
+    slot_index : U32 <- IO.try(U32, Ecs.slot(world, entity))
+    attached : U32 <- IO.try(U32, Ecs.attach(world, entity, comp_id))
+    Unit <- check_equal(attached, slot_index)
+    IO.pure(Unit, Unit{})
+
 def main() -> IO(Unit):
   do IO<Unit>:
     +world : U32 <- IO.try(U32, Ecs.create_world())
@@ -77,7 +84,7 @@ def main() -> IO(Unit):
     Unit <- check_not_equal(first_slot, second_slot)
 
     Unit <- check_component_ids_step(world, first, 64, False{})
-    Unit <- IO.try(Unit, Ecs.attach(world, first, 63))
+    Unit <- attach_check(world, first, 63)
     high_present : U32 <- IO.try(U32, Ecs.has(world, first, 63))
     Unit <- check_equal(high_present, 1)
     bad_attach : Result<&1, &1, U32 & String, U32> <- Ecs.attach(world, first, 64)
@@ -87,9 +94,9 @@ def main() -> IO(Unit):
     bad_has : Result<&1, &1, U32 & String, U32> <- Ecs.has(world, first, 64)
     Unit <- expect_failure_u32(bad_has)
 
-    Unit <- IO.try(Unit, Ecs.attach(world, first, 32))
-    Unit <- IO.try(Unit, Ecs.attach(world, second, 32))
-    Unit <- IO.try(Unit, Ecs.attach(world, second, 5))
+    Unit <- attach_check(world, first, 32)
+    Unit <- attach_check(world, second, 32)
+    Unit <- attach_check(world, second, 5)
     query_required_hi : U32 <- IO.try(U32, Ecs.query_next(world, 0, 0, 1, 0, 0))
     Unit <- check_equal(query_required_hi, first_slot)
     query_excluded_hi : U32 <- IO.try(U32, Ecs.query_next(world, 0, 0, 1, 0, 2147483648))
