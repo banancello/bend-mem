@@ -13,7 +13,8 @@ def comp_enemy() -> U32:
   2
 
 def check_not_reused_slot(actual: U32, retired: U32) -> IO(Unit):
-  match U32.is_eq(actual, retired):
+  same: Bool = U32.is_eq(actual, retired)
+  match same:
     case True{}:
       IO.die(Unit, 1, "retired slot reused before flush")
     case False{}:
@@ -37,7 +38,8 @@ def update_slots(world: U32, hp: U32, pos: U32, start: U32) -> IO(Unit):
         update_slots(world, hp, pos, U32.add(found, 1))
 
 def check_reused_slot(actual: U32, expected: U32) -> IO(Unit):
-  match U32.is_eq(actual, expected):
+  same: Bool = U32.is_eq(actual, expected)
+  match same:
     case True{}:
       IO.print("generation advanced; freed Goblin slot reused")
     case False{}:
