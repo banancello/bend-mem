@@ -1,6 +1,6 @@
 # bend-mem
 
-Verifiable arena and fixed-size pool allocators for Bend 2. Target release: **1.0**.
+Verifiable arena and fixed-size pool allocators for Bend 2, typed buffers, and a compact ECS core. Current target release: **1.1**.
 
 ## Release 1.0 architecture
 
@@ -19,25 +19,48 @@ Verifiable arena and fixed-size pool allocators for Bend 2. Target release: **1.
 - **Typed buffers:** bounds-checked U32, F32, Vec3, and Mat4 component access.
 - **Native memory:** raw allocation, zeroing, reading, writing, and freeing through opaque handles.
 
+## ECS Module (v1.1)
+
+The ECS keeps entity metadata (generation, lifecycle state, and component mask) in `src/ecs.c`. Component payloads are stored separately in typed `Buffer` instances, indexed by entity slot; this is a structure-of-arrays approach rather than storage of component payloads inside the ECS. Temporary per-tick data can be allocated from an `Arena`, as demonstrated by `examples/ecs_turn_based.bend`.
+
+The Bend-facing API is declared in `src/ecs.bend`:
+
+- `create_world()`, `flush_world(world)`, `destroy_world(world)`
+- `spawn(world)`, `despawn(world, entity)`, `is_alive(world, entity)`, `slot(world, entity)`
+- `attach(world, entity, comp_id)`, `detach(world, entity, comp_id)`, `has(world, entity, comp_id)`
+- `query_next(world, start_slot, req_lo, req_hi, exc_lo, exc_hi)`
+
+Limits and handle lifecycle:
+
+- At most **16 worlds** can be active; each world supports **2048 entity slots** (slot indices 0–2047).
+- Each entity has a **64-bit component mask**. Valid component IDs are **0–63**.
+- Entity handles are 32-bit values split into **11 slot bits** (zero-based slot) and **21 generation bits**. Generation starts at **1**; handle **0** is invalid.
+- `despawn` marks an entity pending-retired. It is no longer alive or returned by queries, and its slot is not reusable until `flush_world` processes retired entities.
+- When an entity reaches the maximum 21-bit generation, flushing it makes its slot a permanent tombstone; it is not reused, preventing generation wraparound from making an old handle valid again.
+- `query_next` scans from the supplied slot and returns the next matching slot, or `UINT32_MAX` when no match remains. Required and excluded masks are each passed as low/high 32-bit words.
+
+These are implementation limits and lifecycle rules, not formal proofs of ECS correctness.
+
 ## Formal properties
 
-The proof suite is checked with **Bend 2.0.41** using `bend PROOF.bend`. It proves the stated concrete mathematical laws for `checked_add`, `checked_mul`, `align_up`, `is_in_bounds`, and `is_power_of_two`, covering zero identities, aligned-value preservation, exact bounds, and power-of-two classification. Nonzero overflow and rounding behavior are covered by runtime unit tests, not claimed as universal theorems.
+The formal `LAWS`/`PROOF` suite covers only the pure mathematical core in `src/math_mem.bend` (`math_mem`): `checked_add`, `checked_mul`, `align_up`, `is_in_bounds`, and `is_power_of_two`. It proves the stated concrete laws for zero identities, aligned-value preservation, exact bounds, and power-of-two classification. Nonzero overflow and rounding behavior are covered by runtime unit tests, not claimed as universal theorems.
 
-The normal Bend proof checker accepts these exact laws. Bend 2.0.41's optional `--verdict` kernel currently reports `out of fuel` on the `checked_add` proof because of the U32 maximum constant; this release does not claim independent kernel verification. The laws do not prove C FFI behavior, pointer validity, allocator correctness, operating-system calls, or physical memory availability. Those layers are covered by native and integration tests.
+The proof suite is checked with **Bend 2.0.41** using `bend PROOF.bend`. The normal Bend proof checker accepts these exact laws. Bend 2.0.41's optional `--verdict` kernel currently reports `out of fuel` on the `checked_add` proof because of the U32 maximum constant; this release does not claim independent kernel verification. The laws do not prove ECS behavior, C FFI behavior, pointer validity, allocator correctness, operating-system calls, or physical memory availability. ECS, C FFI, and OS-facing behavior are checked with unit/integration tests and CI; they are not formally proven.
 
 ## Build and verification
 
-- `make test`: native tests, Bend unit tests, and the Bend proof checker (requires Bend 2.0.41).
+- `make test`: native tests, Bend unit tests, the math proof checker, ECS tests (`test_ecs`), and the `example-ecs` build-and-run target (requires Bend 2.0.41).
 - `make bench`: run the 100,000- and 1,000,000-particle allocation cases.
 - `BEND_MEM_BENCH_50M=1 make bench`: additionally run the 50,000,000-particle case.
 - `build.bat`: run native checks and the Bend suite through WSL.
 - `build.bat bench`: run the particle benchmark through WSL; set `BEND_MEM_BENCH_50M=1` to include 50,000,000 particles.
 
-The particle layout uses two `BufferVec3` buffers (positions and velocities), for a requested payload of 24 bytes per particle. The benchmark reports the requested payload size and allocation time; it is not a physical-RAM or throughput benchmark.
+The Makefile defaults to `CC=clang`; local Linux builds use Clang. The particle layout uses two `BufferVec3` buffers (positions and velocities), for a requested payload of 24 bytes per particle. The benchmark reports the requested payload size and allocation time; it is not a physical-RAM or throughput benchmark.
 
 ## Known limitations
 
-- Formal proofs cover only the explicit pure-function laws in `LAWS.bend`; they are not a proof of the whole allocator or FFI system.
+- Formal proofs cover only the explicit pure math laws in `src/math_mem.bend`; they do not prove the whole allocator, ECS, C FFI, or OS layer.
+- ECS and native integration behavior is covered by tests and CI, not formal verification.
 - The benchmark measures buffer allocation time and requested payload bytes, not particle simulation throughput or resident physical memory.
-- Thread safety and multi-size pools are outside the 1.0 scope.
+- Thread safety and multi-size pools are outside the current scope.
 - Bend 2.0.41 is run in Linux CI; Windows uses WSL for Bend tests and proofs.
