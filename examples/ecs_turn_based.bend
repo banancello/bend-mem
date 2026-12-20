@@ -3,6 +3,22 @@ import ../src/ecs.bend as Ecs
 import ../src/buffer.bend as Buffer
 import ../src/arena.bend as Arena
 
+def comp_hp() -> U32:
+  0
+
+def comp_pos() -> U32:
+  1
+
+def comp_enemy() -> U32:
+  2
+
+def check_not_reused_slot(actual: U32, retired: U32) -> IO(Unit):
+  match U32.is_eq(actual, retired):
+    case True{}:
+      IO.die(Unit, 1, "retired slot reused before flush")
+    case False{}:
+      IO.print("pending-retired slot remains unavailable before flush")
+
 def show_entity(label: String, entity: U32, slot: U32) -> IO(Unit):
   IO.print(label ++ " handle=" ++ U32.show(entity) ++ " slot=" ++ U32.show(slot))
 
@@ -39,13 +55,13 @@ def main() -> IO(Unit):
     +warrior: U32 <- IO.try(U32, Ecs.spawn(world))
     +wizard: U32 <- IO.try(U32, Ecs.spawn(world))
     +goblin: U32 <- IO.try(U32, Ecs.spawn(world))
-    warrior_slot: U32 <- IO.try(U32, Ecs.attach(world, warrior, 0))
-    Unit <- IO.try(Unit, Ecs.attach(world, warrior, 1))
-    wizard_slot: U32 <- IO.try(U32, Ecs.attach(world, wizard, 0))
-    Unit <- IO.try(Unit, Ecs.attach(world, wizard, 1))
-    goblin_slot: U32 <- IO.try(U32, Ecs.attach(world, goblin, 0))
-    Unit <- IO.try(Unit, Ecs.attach(world, goblin, 1))
-    Unit <- IO.try(Unit, Ecs.attach(world, goblin, 2))
+    warrior_slot: U32 <- IO.try(U32, Ecs.attach(world, warrior, comp_hp()))
+    Unit <- IO.try(Unit, Ecs.attach(world, warrior, comp_pos()))
+    wizard_slot: U32 <- IO.try(U32, Ecs.attach(world, wizard, comp_hp()))
+    Unit <- IO.try(Unit, Ecs.attach(world, wizard, comp_pos()))
+    goblin_slot: U32 <- IO.try(U32, Ecs.attach(world, goblin, comp_hp()))
+    Unit <- IO.try(Unit, Ecs.attach(world, goblin, comp_pos()))
+    Unit <- IO.try(Unit, Ecs.attach(world, goblin, comp_enemy()))
     Unit <- IO.try(Unit, Buffer.write_word(hp, warrior_slot, 100))
     Unit <- IO.try(Unit, Buffer.write_word(hp, wizard_slot, 70))
     Unit <- IO.try(Unit, Buffer.write_word(hp, goblin_slot, 40))
@@ -63,6 +79,7 @@ def main() -> IO(Unit):
     IO.print("Goblin despawned; is_alive before flush=" ++ U32.show(pending))
     +before_flush: U32 <- IO.try(U32, Ecs.spawn(world))
     before_slot: U32 <- IO.try(U32, Ecs.slot(world, before_flush))
+    Unit <- check_not_reused_slot(before_slot, goblin_slot)
     IO.print("spawn before flush uses slot=" ++ U32.show(before_slot) ++ " (Goblin slot=" ++ U32.show(goblin_slot) ++ ")")
     Unit <- IO.try(Unit, Ecs.flush_world(world))
     +replacement: U32 <- IO.try(U32, Ecs.spawn(world))
