@@ -5,13 +5,14 @@
 #include <stdlib.h>
 
 #ifndef CID
+#pragma clang diagnostic ignored "-Wextra-tokens"
 typedef uintptr_t Term;
 typedef void* Env;
 typedef struct IoWork {
     int code;
     const char* text;
 } IoWork;
-#define CID(name) ecs_##name
+#define CID(name) 0
 extern Term io_res(Env e, IoWork* w, Term value);
 extern Term term_pak(uint32_t cid, uint32_t value);
 extern void io_eff(uint32_t cid, Term (*run)(Env, Term*, IoWork*));
@@ -22,6 +23,11 @@ extern void io_eff(uint32_t cid, Term (*run)(Env, Term*, IoWork*));
 #define ECS_GENERATION_MAX (UINT32_MAX >> ECS_SLOT_BITS)
 #define ECS_ENTITY_CAPACITY (ECS_SLOT_MASK + 1u)
 #define ECS_MAX_WORLDS 16u
+
+/* Handles use 11 low slot bits and 21 high generation bits. */
+ /* A nonzero generation keeps handle zero invalid while all 2048 slots remain addressable. */
+/* Retired pending entities are flushed; max-generation slots become permanent tombstones. */
+/* The world table is capped at 16 entries to bound static storage. */
 
 typedef struct EcsEntitySlot {
     uint32_t generation;
@@ -48,16 +54,16 @@ static Term ecs_result(Env e, IoWork* w, Term value, int code)
 
 static uint32_t ecs_pack_handle(uint32_t slot, uint32_t generation)
 {
-    return (generation << ECS_SLOT_BITS) | (slot + 1u);
+    return (generation << ECS_SLOT_BITS) | slot;
 }
 
 static int ecs_decode_handle(uint32_t handle, uint32_t* slot, uint32_t* generation)
 {
     uint32_t slot_code = handle & ECS_SLOT_MASK;
     uint32_t gen = handle >> ECS_SLOT_BITS;
-    if (handle == 0 || slot_code == 0 || gen == 0 || gen > ECS_GENERATION_MAX)
+    if (handle == 0 || gen == 0 || gen > ECS_GENERATION_MAX)
         return EINVAL;
-    *slot = slot_code - 1u;
+    *slot = slot_code;
     *generation = gen;
     return 0;
 }
