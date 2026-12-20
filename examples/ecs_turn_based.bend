@@ -25,7 +25,7 @@ def check_not_reused_slot(actual: U32, retired: U32) -> IO(Unit):
 def show_entity(label: String, entity: U32, slot: U32) -> IO(Unit):
   IO.print(label ++ " handle=" ++ U32.show(entity) ++ " slot=" ++ U32.show(slot))
 
-def update_slot(done: Bool, hp: U32, pos: U32, found: U32) -> IO(Unit):
+def update_slot(done: Bool, +hp: U32, +pos: U32, +found: U32) -> IO(Unit):
   match done:
     case True{}:
       IO.print("query: no matching slot")
@@ -73,11 +73,11 @@ def main() -> IO(Unit):
     +warrior: U32 <- IO.try(U32, Ecs.spawn(world))
     +wizard: U32 <- IO.try(U32, Ecs.spawn(world))
     +goblin: U32 <- IO.try(U32, Ecs.spawn(world))
-    warrior_slot: U32 <- IO.try(U32, Ecs.attach(world, warrior, comp_hp()))
+    +warrior_slot: U32 <- IO.try(U32, Ecs.attach(world, warrior, comp_hp()))
     Unit <- IO.try(Unit, Ecs.attach(world, warrior, comp_pos()))
-    wizard_slot: U32 <- IO.try(U32, Ecs.attach(world, wizard, comp_hp()))
+    +wizard_slot: U32 <- IO.try(U32, Ecs.attach(world, wizard, comp_hp()))
     Unit <- IO.try(Unit, Ecs.attach(world, wizard, comp_pos()))
-    goblin_slot: U32 <- IO.try(U32, Ecs.attach(world, goblin, comp_hp()))
+    +goblin_slot: U32 <- IO.try(U32, Ecs.attach(world, goblin, comp_hp()))
     Unit <- IO.try(Unit, Ecs.attach(world, goblin, comp_pos()))
     Unit <- IO.try(Unit, Ecs.attach(world, goblin, comp_enemy()))
     Unit <- IO.try(Unit, Buffer.write_word(hp, warrior_slot, 100))
@@ -91,11 +91,11 @@ def main() -> IO(Unit):
     Unit <- show_entity("Goblin", goblin, goblin_slot)
 
     IO.print("turn update: query requires HP + POS")
-    first: U32 <- IO.try(U32, Ecs.query_next(world, 0, 3, 0, 0, 0))
+    +first: U32 <- IO.try(U32, Ecs.query_next(world, 0, 3, 0, 0, 0))
     Unit <- update_slot(U32.is_eq(first, 4294967295), hp, pos, first)
-    second: U32 <- IO.try(U32, Ecs.query_next(world, U32.add(first, 1), 3, 0, 0, 0))
+    +second: U32 <- IO.try(U32, Ecs.query_next(world, U32.add(first, 1), 3, 0, 0, 0))
     Unit <- update_slot(U32.is_eq(second, 4294967295), hp, pos, second)
-    third: U32 <- IO.try(U32, Ecs.query_next(world, U32.add(second, 1), 3, 0, 0, 0))
+    +third: U32 <- IO.try(U32, Ecs.query_next(world, U32.add(second, 1), 3, 0, 0, 0))
     Unit <- update_slot(U32.is_eq(third, 4294967295), hp, pos, third)
     final: U32 <- IO.try(U32, Ecs.query_next(world, U32.add(third, 1), 3, 0, 0, 0))
     Unit <- show_query_done(U32.is_eq(final, 4294967295))
@@ -103,12 +103,12 @@ def main() -> IO(Unit):
     pending: U32 <- IO.try(U32, Ecs.is_alive(world, goblin))
     IO.print("Goblin despawned; is_alive before flush=" ++ U32.show(pending))
     +before_flush: U32 <- IO.try(U32, Ecs.spawn(world))
-    before_slot: U32 <- IO.try(U32, Ecs.slot(world, before_flush))
+    +before_slot: U32 <- IO.try(U32, Ecs.slot(world, before_flush))
     Unit <- check_not_reused_slot(before_slot, goblin_slot)
     IO.print("spawn before flush uses slot=" ++ U32.show(before_slot) ++ " (Goblin slot=" ++ U32.show(goblin_slot) ++ ")")
     Unit <- IO.try(Unit, Ecs.flush_world(world))
     +replacement: U32 <- IO.try(U32, Ecs.spawn(world))
-    replacement_slot: U32 <- IO.try(U32, Ecs.slot(world, replacement))
+    +replacement_slot: U32 <- IO.try(U32, Ecs.slot(world, replacement))
     stale: Result<&1, &1, U32 & String, U32> <- Ecs.is_alive(world, goblin)
     Unit <- handle_stale(stale)
     Unit <- check_reused_slot(replacement_slot, goblin_slot)
