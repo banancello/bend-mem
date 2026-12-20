@@ -4,12 +4,15 @@ BEND ?= bend
 BEND_CFLAGS ?= -std=c11 -O2
 NATIVE_LIBS ?= -lpthread -lm
 
-.PHONY: all clean test bench
+.PHONY: all clean test bench example-ecs
 
-all: build/mem_sys.o build/mem_handle.o
+all: build/mem_sys.o build/mem_handle.o build/ecs.o
 
 build:
 	mkdir -p build
+
+build/ecs.o: src/ecs.c | build
+	$(CC) $(CFLAGS) -I native -c src/ecs.c -o $@
 
 build/mem_sys.o: native/mem_sys.c native/mem_sys.h | build
 	$(CC) $(CFLAGS) -c native/mem_sys.c -o $@
@@ -44,6 +47,14 @@ test: all build/test_handle build/test_sys
 	$(BEND) tests/test_ecs.bend -o build/test_ecs.c
 	$(CC) $(BEND_CFLAGS) -I native build/test_ecs.c native/mem_handle.c native/mem_sys.c $(NATIVE_LIBS) -o build/test_ecs
 	./build/test_ecs
+	$(MAKE) example-ecs
+
+build/ecs_turn_based: examples/ecs_turn_based.bend src/ecs.bend src/ecs.c src/buffer.bend src/buffer.c src/arena.bend src/arena.c native/mem_handle.c native/mem_sys.c | build
+	$(BEND) examples/ecs_turn_based.bend -o build/ecs_turn_based.c
+	$(CC) $(BEND_CFLAGS) -I native build/ecs_turn_based.c native/mem_handle.c native/mem_sys.c $(NATIVE_LIBS) -o $@
+
+example-ecs: build/ecs_turn_based
+	./build/ecs_turn_based
 
 build/particles_bench: examples/particles_bench.bend src/buffer.bend src/buffer.c native/mem_handle.c native/mem_sys.c | build
 	$(BEND) examples/particles_bench.bend -o build/particles_bench.c
