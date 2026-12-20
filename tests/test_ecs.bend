@@ -79,8 +79,8 @@ def main() -> IO(Unit):
     +second : U32 <- IO.try(U32, Ecs.spawn(world))
     Unit <- check_not_equal(first, 0)
     Unit <- check_not_equal(second, 0)
-    first_slot : U32 <- IO.try(U32, Ecs.slot(world, first))
-    second_slot : U32 <- IO.try(U32, Ecs.slot(world, second))
+    +first_slot : U32 <- IO.try(U32, Ecs.slot(world, first))
+    +second_slot : U32 <- IO.try(U32, Ecs.slot(world, second))
     Unit <- check_not_equal(first_slot, second_slot)
 
     Unit <- check_component_ids_step(world, first, 64, False{})
