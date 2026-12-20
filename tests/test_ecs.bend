@@ -43,7 +43,7 @@ def spawn_many_step(world: U32, count: U32, done: Bool) -> IO(Unit):
       do IO<Unit>:
         entity : U32 <- IO.try(U32, Ecs.spawn(world))
         Unit <- check_not_equal(entity, 0)
-        Unit <- spawn_many_step(world, U32.add(count, 1), U32.is_eq(U32.add(count, 1), 2048))
+        Unit <- spawn_many_step(world, U32.sub(count, 1), U32.is_eq(U32.sub(count, 1), 0))
         IO.pure(Unit, Unit{})
 
 def check_component_ids_step(world: U32, entity: U32, comp_id: U32, done: Bool) -> IO(Unit):
@@ -53,15 +53,15 @@ def check_component_ids_step(world: U32, entity: U32, comp_id: U32, done: Bool) 
     case False{}:
       do IO<Unit>:
         slot_index : U32 <- IO.try(U32, Ecs.slot(world, entity))
-        attached : U32 <- IO.try(U32, Ecs.attach(world, entity, comp_id))
+        attached : U32 <- IO.try(U32, Ecs.attach(world, entity, U32.sub(comp_id, 1)))
         Unit <- check_equal(attached, slot_index)
-        present : U32 <- IO.try(U32, Ecs.has(world, entity, comp_id))
+        present : U32 <- IO.try(U32, Ecs.has(world, entity, U32.sub(comp_id, 1)))
         Unit <- check_equal(present, 1)
-        Unit <- IO.try(Unit, Ecs.attach(world, entity, comp_id))
-        Unit <- IO.try(Unit, Ecs.detach(world, entity, comp_id))
+        Unit <- IO.try(Unit, Ecs.attach(world, entity, U32.sub(comp_id, 1)))
+        Unit <- IO.try(Unit, Ecs.detach(world, entity, U32.sub(comp_id, 1)))
         absent : U32 <- IO.try(U32, Ecs.has(world, entity, comp_id))
         Unit <- check_equal(absent, 0)
-        Unit <- check_component_ids_step(world, entity, U32.add(comp_id, 1), U32.is_eq(U32.add(comp_id, 1), 64))
+        Unit <- check_component_ids_step(world, entity, U32.sub(comp_id, 1), U32.is_eq(U32.sub(comp_id, 1), 0))
         IO.pure(Unit, Unit{})
 
 def main() -> IO(Unit):
@@ -75,7 +75,7 @@ def main() -> IO(Unit):
     second_slot : U32 <- IO.try(U32, Ecs.slot(world, second))
     Unit <- check_not_equal(first_slot, second_slot)
 
-    Unit <- check_component_ids_step(world, first, 0, False{})
+    Unit <- check_component_ids_step(world, first, 64, False{})
     Unit <- IO.try(Unit, Ecs.attach(world, first, 63))
     high_present : U32 <- IO.try(U32, Ecs.has(world, first, 63))
     Unit <- check_equal(high_present, 1)
@@ -131,7 +131,7 @@ def main() -> IO(Unit):
     Unit <- expect_failure_unit(double_destroy)
 
     +capacity_world : U32 <- IO.try(U32, Ecs.create_world())
-    Unit <- spawn_many_step(capacity_world, 0, False{})
+    Unit <- spawn_many_step(capacity_world, 2048, False{})
     entity_overflow : Result<&1, &1, U32 & String, U32> <- Ecs.spawn(capacity_world)
     Unit <- expect_failure_u32(entity_overflow)
     Unit <- IO.try(Unit, Ecs.destroy_world(capacity_world))
