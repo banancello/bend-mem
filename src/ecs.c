@@ -99,7 +99,7 @@ static int ecs_lookup_entity(EcsWorld* world, uint32_t handle,
     return 0;
 }
 
-#ifdef CID(create_world)
+#ifdef CID(Ecs.create_world)
 Term ecs_create_world_run(Env e, Term* f, IoWork* w)
 {
     (void)f;
@@ -120,11 +120,11 @@ Term ecs_create_world_run(Env e, Term* f, IoWork* w)
 }
 static void __attribute__((constructor)) ecs_create_world_use(void)
 {
-    io_eff(CID(create_world), ecs_create_world_run);
+    io_eff(CID(Ecs.create_world), ecs_create_world_run);
 }
 #endif
 
-#ifdef CID(flush_world)
+#ifdef CID(Ecs.flush_world)
 Term ecs_flush_world_run(Env e, Term* f, IoWork* w)
 {
     EcsWorld* world = NULL;
@@ -148,11 +148,11 @@ Term ecs_flush_world_run(Env e, Term* f, IoWork* w)
 }
 static void __attribute__((constructor)) ecs_flush_world_use(void)
 {
-    io_eff(CID(flush_world), ecs_flush_world_run);
+    io_eff(CID(Ecs.flush_world), ecs_flush_world_run);
 }
 #endif
 
-#ifdef CID(destroy_world)
+#ifdef CID(Ecs.destroy_world)
 Term ecs_destroy_world_run(Env e, Term* f, IoWork* w)
 {
     EcsWorld* world = NULL;
@@ -171,11 +171,11 @@ Term ecs_destroy_world_run(Env e, Term* f, IoWork* w)
 }
 static void __attribute__((constructor)) ecs_destroy_world_use(void)
 {
-    io_eff(CID(destroy_world), ecs_destroy_world_run);
+    io_eff(CID(Ecs.destroy_world), ecs_destroy_world_run);
 }
 #endif
 
-#ifdef CID(spawn)
+#ifdef CID(Ecs.spawn)
 Term ecs_spawn_run(Env e, Term* f, IoWork* w)
 {
     EcsWorld* world = NULL;
@@ -197,11 +197,11 @@ Term ecs_spawn_run(Env e, Term* f, IoWork* w)
 }
 static void __attribute__((constructor)) ecs_spawn_use(void)
 {
-    io_eff(CID(spawn), ecs_spawn_run);
+    io_eff(CID(Ecs.spawn), ecs_spawn_run);
 }
 #endif
 
-#ifdef CID(despawn)
+#ifdef CID(Ecs.despawn)
 Term ecs_despawn_run(Env e, Term* f, IoWork* w)
 {
     EcsWorld* world = NULL;
@@ -216,11 +216,11 @@ Term ecs_despawn_run(Env e, Term* f, IoWork* w)
 }
 static void __attribute__((constructor)) ecs_despawn_use(void)
 {
-    io_eff(CID(despawn), ecs_despawn_run);
+    io_eff(CID(Ecs.despawn), ecs_despawn_run);
 }
 #endif
 
-#ifdef CID(is_alive)
+#ifdef CID(Ecs.is_alive)
 Term ecs_is_alive_run(Env e, Term* f, IoWork* w)
 {
     EcsWorld* world = NULL;
@@ -234,11 +234,11 @@ Term ecs_is_alive_run(Env e, Term* f, IoWork* w)
 }
 static void __attribute__((constructor)) ecs_is_alive_use(void)
 {
-    io_eff(CID(is_alive), ecs_is_alive_run);
+    io_eff(CID(Ecs.is_alive), ecs_is_alive_run);
 }
 #endif
 
-#ifdef CID(slot)
+#ifdef CID(Ecs.slot)
 Term ecs_slot_run(Env e, Term* f, IoWork* w)
 {
     EcsWorld* world = NULL;
@@ -253,11 +253,11 @@ Term ecs_slot_run(Env e, Term* f, IoWork* w)
 }
 static void __attribute__((constructor)) ecs_slot_use(void)
 {
-    io_eff(CID(slot), ecs_slot_run);
+    io_eff(CID(Ecs.slot), ecs_slot_run);
 }
 #endif
 
-#ifdef CID(attach)
+#ifdef CID(Ecs.attach)
 Term ecs_attach_run(Env e, Term* f, IoWork* w)
 {
     EcsWorld* world = NULL;
@@ -274,11 +274,11 @@ Term ecs_attach_run(Env e, Term* f, IoWork* w)
 }
 static void __attribute__((constructor)) ecs_attach_use(void)
 {
-    io_eff(CID(attach), ecs_attach_run);
+    io_eff(CID(Ecs.attach), ecs_attach_run);
 }
 #endif
 
-#ifdef CID(detach)
+#ifdef CID(Ecs.detach)
 Term ecs_detach_run(Env e, Term* f, IoWork* w)
 {
     EcsWorld* world = NULL;
@@ -294,11 +294,11 @@ Term ecs_detach_run(Env e, Term* f, IoWork* w)
 }
 static void __attribute__((constructor)) ecs_detach_use(void)
 {
-    io_eff(CID(detach), ecs_detach_run);
+    io_eff(CID(Ecs.detach), ecs_detach_run);
 }
 #endif
 
-#ifdef CID(has)
+#ifdef CID(Ecs.has)
 Term ecs_has_run(Env e, Term* f, IoWork* w)
 {
     EcsWorld* world = NULL;
@@ -313,11 +313,11 @@ Term ecs_has_run(Env e, Term* f, IoWork* w)
 }
 static void __attribute__((constructor)) ecs_has_use(void)
 {
-    io_eff(CID(has), ecs_has_run);
+    io_eff(CID(Ecs.has), ecs_has_run);
 }
 #endif
 
-#ifdef CID(query_next)
+#ifdef CID(Ecs.query_next)
 Term ecs_query_next_run(Env e, Term* f, IoWork* w)
 {
     EcsWorld* world = NULL;
@@ -340,6 +340,6 @@ Term ecs_query_next_run(Env e, Term* f, IoWork* w)
 }
 static void __attribute__((constructor)) ecs_query_next_use(void)
 {
-    io_eff(CID(query_next), ecs_query_next_run);
+    io_eff(CID(Ecs.query_next), ecs_query_next_run);
 }
 #endif
