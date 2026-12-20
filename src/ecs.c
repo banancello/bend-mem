@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-#if defined(__clang__) && !defined(CID)
+#ifdef __clang__
 #pragma clang diagnostic ignored "-Wextra-tokens"
 typedef uintptr_t Term;
 typedef void* Env;
