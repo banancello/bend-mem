@@ -43,11 +43,8 @@ def spawn_many_step(world: U32, count: U32, done: Bool) -> IO(Unit):
       do IO<Unit>:
         entity : U32 <- IO.try(U32, Ecs.spawn(world))
         Unit <- check_not_equal(entity, 0)
-        Unit <- spawn_many(world, U32.add(count, 1))
+        Unit <- spawn_many_step(world, U32.add(count, 1), U32.is_eq(U32.add(count, 1), 2048))
         IO.pure(Unit, Unit{})
-
-def spawn_many(world: U32, count: U32) -> IO(Unit):
-  spawn_many_step(world, count, U32.is_eq(count, 2048))
 
 def check_component_ids_step(world: U32, entity: U32, comp_id: U32, done: Bool) -> IO(Unit):
   match done:
@@ -64,11 +61,8 @@ def check_component_ids_step(world: U32, entity: U32, comp_id: U32, done: Bool) 
         Unit <- IO.try(Unit, Ecs.detach(world, entity, comp_id))
         absent : U32 <- IO.try(U32, Ecs.has(world, entity, comp_id))
         Unit <- check_equal(absent, 0)
-        Unit <- check_component_ids(world, entity, U32.add(comp_id, 1))
+        Unit <- check_component_ids_step(world, entity, U32.add(comp_id, 1), U32.is_eq(U32.add(comp_id, 1), 64))
         IO.pure(Unit, Unit{})
-
-def check_component_ids(world: U32, entity: U32, comp_id: U32) -> IO(Unit):
-  check_component_ids_step(world, entity, comp_id, U32.is_eq(comp_id, 64))
 
 def main() -> IO(Unit):
   do IO<Unit>:
@@ -81,7 +75,7 @@ def main() -> IO(Unit):
     second_slot : U32 <- IO.try(U32, Ecs.slot(world, second))
     Unit <- check_not_equal(first_slot, second_slot)
 
-    Unit <- check_component_ids(world, first, 0)
+    Unit <- check_component_ids_step(world, first, 0, False{})
     Unit <- IO.try(Unit, Ecs.attach(world, first, 63))
     high_present : U32 <- IO.try(U32, Ecs.has(world, first, 63))
     Unit <- check_equal(high_present, 1)
@@ -137,7 +131,7 @@ def main() -> IO(Unit):
     Unit <- expect_failure_unit(double_destroy)
 
     +capacity_world : U32 <- IO.try(U32, Ecs.create_world())
-    Unit <- spawn_many(capacity_world, 0)
+    Unit <- spawn_many_step(capacity_world, 0, False{})
     entity_overflow : Result<&1, &1, U32 & String, U32> <- Ecs.spawn(capacity_world)
     Unit <- expect_failure_u32(entity_overflow)
     Unit <- IO.try(Unit, Ecs.destroy_world(capacity_world))
