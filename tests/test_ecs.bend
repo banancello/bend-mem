@@ -38,7 +38,8 @@ def spawn_many(world: U32, count: U32) -> IO(Unit):
       IO.pure(Unit, Unit{})
     case False{}:
       do IO<Unit>:
-        +entity : U32 <- IO.try(U32, Ecs.spawn(world))
+        entity : U32 <- IO.try(U32, Ecs.spawn(world))
+        Unit <- check_not_equal(entity, 0)
         Unit <- spawn_many(world, U32.add(count, 1))
         IO.pure(Unit, Unit{})
 
@@ -48,8 +49,9 @@ def check_component_ids(world: U32, entity: U32, comp_id: U32) -> IO(Unit):
       IO.pure(Unit, Unit{})
     case False{}:
       do IO<Unit>:
-        +attached : U32 <- IO.try(U32, Ecs.attach(world, entity, comp_id))
-        Unit <- check_equal(attached, IO.try(U32, Ecs.slot(world, entity)))
+        slot_index : U32 <- IO.try(U32, Ecs.slot(world, entity))
+        attached : U32 <- IO.try(U32, Ecs.attach(world, entity, comp_id))
+        Unit <- check_equal(attached, slot_index)
         present : U32 <- IO.try(U32, Ecs.has(world, entity, comp_id))
         Unit <- check_equal(present, 1)
         Unit <- IO.try(Unit, Ecs.attach(world, entity, comp_id))
@@ -86,7 +88,7 @@ def main() -> IO(Unit):
     Unit <- IO.try(Unit, Ecs.attach(world, second, 5))
     query_required_hi : U32 <- IO.try(U32, Ecs.query_next(world, 0, 0, 1, 0, 0))
     Unit <- check_equal(query_required_hi, first_slot)
-    query_excluded_hi : U32 <- IO.try(U32, Ecs.query_next(world, 0, 0, 1, 0, 1))
+    query_excluded_hi : U32 <- IO.try(U32, Ecs.query_next(world, 0, 0, 1, 0, 2147483648))
     Unit <- check_equal(query_excluded_hi, second_slot)
     query_none : U32 <- IO.try(U32, Ecs.query_next(world, 0, 0, 0, 0, 0))
     Unit <- check_equal(query_none, first_slot)
