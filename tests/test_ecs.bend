@@ -52,7 +52,7 @@ def check_not_equal(actual: U32, expected: U32) -> IO(Unit):
       IO.pure(Unit, Unit{})
     case False{}:
       do IO<Unit>:
-        slot_index : U32 <- IO.try(U32, Ecs.slot(world, entity))
+        +slot_index : U32 <- IO.try(U32, Ecs.slot(world, entity))
         attached : U32 <- IO.try(U32, Ecs.attach(world, entity, U32.sub(comp_id, 1)))
         Unit <- check_equal(attached, slot_index)
         present : U32 <- IO.try(U32, Ecs.has(world, entity, U32.sub(comp_id, 1)))
