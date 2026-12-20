@@ -17,8 +17,15 @@ def update_slots(world: U32, hp: U32, pos: U32, start: U32) -> IO(Unit):
         Unit <- IO.try(Unit, Buffer.write_word(hp, found, U32.sub(old_hp, 1)))
         old_x: F32 <- IO.try(F32, Buffer.read_vec3_component(pos, found, 0))
         Unit <- IO.try(Unit, Buffer.write_vec3_component(pos, found, 0, F32.add(old_x, 1.0)))
-        IO.print("query slot=" ++ U32.show(found) ++ " hp=" ++ U32.show(U32.sub(old_hp, 1)) ++ " x=" ++ F32.show(F32.add(old_x, 1.0)))
+        IO.print("query slot=" ++ U32.show(found) ++ " hp=" ++ U32.show(U32.sub(old_hp, 1)) ++ " position.x advanced")
         update_slots(world, hp, pos, U32.add(found, 1))
+
+def check_reused_slot(actual: U32, expected: U32) -> IO(Unit):
+  match U32.is_eq(actual, expected):
+    case True{}:
+      IO.print("generation advanced; freed Goblin slot reused")
+    case False{}:
+      IO.die(Unit, 1, "replacement did not reuse Goblin slot")
 
 def main() -> IO(Unit):
   do IO<Unit>:
@@ -57,7 +64,6 @@ def main() -> IO(Unit):
     +before_flush: U32 <- IO.try(U32, Ecs.spawn(world))
     before_slot: U32 <- IO.try(U32, Ecs.slot(world, before_flush))
     IO.print("spawn before flush uses slot=" ++ U32.show(before_slot) ++ " (Goblin slot=" ++ U32.show(goblin_slot) ++ ")")
-    Unit <- IO.try(Unit, Ecs.despawn(world, before_flush))
     Unit <- IO.try(Unit, Ecs.flush_world(world))
     +replacement: U32 <- IO.try(U32, Ecs.spawn(world))
     replacement_slot: U32 <- IO.try(U32, Ecs.slot(world, replacement))
@@ -67,7 +73,8 @@ def main() -> IO(Unit):
         IO.print("flush complete; old Goblin handle is invalid")
       case Done{value}:
         IO.die(Unit, 1, "old Goblin handle unexpectedly remained valid")
-    IO.print("replacement handle=" ++ U32.show(replacement) ++ " slot=" ++ U32.show(replacement_slot))
+    Unit <- check_reused_slot(replacement_slot, goblin_slot)
+    IO.print("replacement handle=" ++ U32.show(replacement) ++ " slot=" ++ U32.show(replacement_slot) ++ " (Goblin slot reused)")
     Unit <- IO.try(Unit, Ecs.destroy_world(world))
     Unit <- IO.try(Unit, Buffer.destroy(hp))
     Unit <- IO.try(Unit, Buffer.destroy(pos))
