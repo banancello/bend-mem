@@ -35,8 +35,8 @@ def check_not_equal_result(equal: Bool) -> IO(Unit):
 def check_not_equal(actual: U32, expected: U32) -> IO(Unit):
   check_not_equal_result(U32.is_eq(actual, expected))
 
-def spawn_many(world: U32, count: U32) -> IO(Unit):
-  match U32.is_eq(count, 2048):
+def spawn_many_step(world: U32, count: U32, done: Bool) -> IO(Unit):
+  match done:
     case True{}:
       IO.pure(Unit, Unit{})
     case False{}:
@@ -46,8 +46,11 @@ def spawn_many(world: U32, count: U32) -> IO(Unit):
         Unit <- spawn_many(world, U32.add(count, 1))
         IO.pure(Unit, Unit{})
 
-def check_component_ids(world: U32, entity: U32, comp_id: U32) -> IO(Unit):
-  match U32.is_eq(comp_id, 64):
+def spawn_many(world: U32, count: U32) -> IO(Unit):
+  spawn_many_step(world, count, U32.is_eq(count, 2048))
+
+def check_component_ids_step(world: U32, entity: U32, comp_id: U32, done: Bool) -> IO(Unit):
+  match done:
     case True{}:
       IO.pure(Unit, Unit{})
     case False{}:
@@ -63,6 +66,9 @@ def check_component_ids(world: U32, entity: U32, comp_id: U32) -> IO(Unit):
         Unit <- check_equal(absent, 0)
         Unit <- check_component_ids(world, entity, U32.add(comp_id, 1))
         IO.pure(Unit, Unit{})
+
+def check_component_ids(world: U32, entity: U32, comp_id: U32) -> IO(Unit):
+  check_component_ids_step(world, entity, comp_id, U32.is_eq(comp_id, 64))
 
 def main() -> IO(Unit):
   do IO<Unit>:
