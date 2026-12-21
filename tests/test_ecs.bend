@@ -1,6 +1,16 @@
 import Base
 import ../src/ecs.bend as Ecs
 
+def check_equal_result(equal: Bool) -> IO(Unit):
+  match equal:
+    case True{}:
+      IO.pure(Unit, Unit{})
+    case False{}:
+      IO.die(Unit, 1, "ECS value mismatch")
+
+def check_equal(actual: U32, expected: U32) -> IO(Unit):
+  check_equal_result(U32.is_eq(actual, expected))
+
 def expect_failure_u32(result: Result<&1, &1, U32 & String, U32>, expected: U32) -> IO(Unit):
   match result:
     case Fail{error}:
@@ -14,16 +24,6 @@ def expect_failure_unit(result: Result<&1, &1, U32 & String, Unit>, expected: U3
       check_equal(error, expected)
     case Done{value}:
       IO.die(Unit, 1, "expected ECS operation to fail")
-
-def check_equal_result(equal: Bool) -> IO(Unit):
-  match equal:
-    case True{}:
-      IO.pure(Unit, Unit{})
-    case False{}:
-      IO.die(Unit, 1, "ECS value mismatch")
-
-def check_equal(actual: U32, expected: U32) -> IO(Unit):
-  check_equal_result(U32.is_eq(actual, expected))
 
 def check_not_equal_result(equal: Bool) -> IO(Unit):
   match equal:
