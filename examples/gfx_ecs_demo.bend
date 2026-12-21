@@ -44,15 +44,6 @@ def update_instances(done: Bool, +cursor: U32, count: U32, +world: U32, +positio
     case False{}:
       do IO<Unit>:
         slot: U32 <- IO.try(U32, Ecs.query_next(world, cursor, 7, 0, 0, 0))
-        missing: Bool = U32.is_eq(slot, 4294967295)
-        Unit <- update_one(missing, slot, count, world, positions, velocities, colors, instances)
-
-def update_one(missing: Bool, slot: U32, count: U32, +world: U32, +positions: U32, +velocities: U32, +colors: U32, +instances: U32) -> IO(Unit):
-  match missing:
-    case True{}:
-      IO.pure(Unit, Unit{})
-    case False{}:
-      do IO<Unit>:
         px: F32 <- IO.try(F32, Buffer.read_vec3_component(positions, slot, 0))
         py: F32 <- IO.try(F32, Buffer.read_vec3_component(positions, slot, 1))
         pz: F32 <- IO.try(F32, Buffer.read_vec3_component(positions, slot, 2))
@@ -70,7 +61,7 @@ def update_one(missing: Bool, slot: U32, count: U32, +world: U32, +positions: U3
         next: U32 = U32.add(slot, 1)
         update_instances(U32.is_gte(next, count), next, count, world, positions, velocities, colors, instances)
 
-def handle_event(is_r: Bool, is_close: Bool, +world: U32, snapshot: U32) -> IO(Unit):
+def handle_event(is_r: Bool, +world: U32, snapshot: U32) -> IO(Unit):
   match is_r:
     case True{}:
       do IO<Unit>:
@@ -82,7 +73,7 @@ def handle_event(is_r: Bool, is_close: Bool, +world: U32, snapshot: U32) -> IO(U
 def handle_key_event(is_key_down: Bool, is_restore_key: Bool, +world: U32, snapshot: U32) -> IO(Unit):
   match is_key_down:
     case True{}:
-      handle_event(is_restore_key, False{}, world, snapshot)
+      handle_event(is_restore_key, world, snapshot)
     case False{}:
       IO.pure(Unit, Unit{})
 
@@ -124,6 +115,8 @@ def main() -> IO(Unit):
     +instances: U32 <- IO.try(U32, Buffer.create(Buffer.BufferMat4{}, 50000))
     Unit <- finish_seed(U32.is_eq(count, 0), 0, count, world, positions, velocities, colors, instances)
     snapshot: U32 <- IO.try(U32, Ecs.world_snapshot(world))
+    +transient: U32 <- IO.try(U32, Ecs.spawn(world))
+    Unit <- IO.try(Unit, Ecs.attach(world, transient, 3))
     +window: U32 <- IO.try(U32, Io.init(1280, 720, 0))
     +arena: U32 <- IO.try(U32, Arena.create(1048576))
     +gfx: U32 <- IO.try(U32, Gfx.init(window))
