@@ -5,13 +5,15 @@
 typedef uintptr_t Term;
 typedef void* Env;
 typedef struct IoWork { int code; const char* text; } IoWork;
+#ifndef CID
 #define C_ID(x) 0
 #define CID C_ID
+
 extern Term io_res(Env e, IoWork* w, Term value);
 extern Term term_pak(uint32_t cid, uint32_t value);
 extern void io_eff(uint32_t cid, Term (*run)(Env, Term*, IoWork*));
-#endif
 
+#endif
 #include <errno.h>
 #include <stdint.h>
 #include <stddef.h>
@@ -74,8 +76,6 @@ static int arena_lookup(uint32_t handle, ArenaEntry** out_entry)
     return 0;
 }
 
-#ifdef CID(create)
-
 Term arena_create_run(Env e, Term* f, IoWork* w)
 {
     uint32_t capacity = (uint32_t)f[0];
@@ -122,9 +122,6 @@ static void __attribute__((constructor)) arena_create_use(void)
     io_eff(CID(create), arena_create_run);
 }
 
-#endif
-
-#ifdef CID(alloc)
 
 Term arena_alloc_run(Env e, Term* f, IoWork* w)
 {
@@ -163,9 +160,6 @@ static void __attribute__((constructor)) arena_alloc_use(void)
     io_eff(CID(alloc), arena_alloc_run);
 }
 
-#endif
-
-#ifdef CID(checkpoint)
 
 Term arena_checkpoint_run(Env e, Term* f, IoWork* w)
 {
@@ -187,9 +181,6 @@ static void __attribute__((constructor)) arena_checkpoint_use(void)
     io_eff(CID(checkpoint), arena_checkpoint_run);
 }
 
-#endif
-
-#ifdef CID(restore_raw)
 
 Term arena_restore_raw_run(Env e, Term* f, IoWork* w)
 {
@@ -216,9 +207,6 @@ static void __attribute__((constructor)) arena_restore_raw_use(void)
     io_eff(CID(restore_raw), arena_restore_raw_run);
 }
 
-#endif
-
-#ifdef CID(reset)
 
 Term arena_reset_run(Env e, Term* f, IoWork* w)
 {
@@ -239,9 +227,6 @@ static void __attribute__((constructor)) arena_reset_use(void)
     io_eff(CID(reset), arena_reset_run);
 }
 
-#endif
-
-#ifdef CID(destroy)
 
 Term arena_destroy_run(Env e, Term* f, IoWork* w)
 {
@@ -277,7 +262,6 @@ static void __attribute__((constructor)) arena_destroy_use(void)
     io_eff(CID(destroy), arena_destroy_run);
 }
 
-#endif
 
 int bend_arena_io_view(uint32_t handle, uint32_t offset, size_t size,
                        void **out_ptr, uint32_t *out_used, uint32_t *out_capacity)
