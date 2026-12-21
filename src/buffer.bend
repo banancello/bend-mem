@@ -33,5 +33,8 @@ def read_mat4_component(handle: U32, element_index: U32, component_index: U32) -
 def write_mat4_component(handle: U32, element_index: U32, component_index: U32, value: F32) -> IO(Result<&1, &1, U32 & String, Unit>):
   import "./buffer.c"
 
+def copy(destination: U32, source: U32) -> IO(Result<&1, &1, U32 & String, Unit>):
+  import "./buffer.c"
+
 def destroy(handle: U32) -> IO(Result<&1, &1, U32 & String, Unit>):
   import "./buffer.c"

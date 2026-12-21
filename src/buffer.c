@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <string.h>
+#include <string.h>
 
 #define BUFFER_SLOT_BITS 11u
 #define BUFFER_SLOT_MASK ((1u << BUFFER_SLOT_BITS) - 1u)
@@ -258,6 +260,60 @@ Term buffer_write_mat4_component_run(Env e, Term* f, IoWork* w)
 static void __attribute__((constructor)) buffer_write_mat4_component_use(void) { io_eff(CID(write_mat4_component), buffer_write_mat4_component_run); }
 #endif
 
+#ifdef CID(copy)
+Term buffer_copy_run(Env e, Term* f, IoWork* w)
+{
+    BufferEntry* destination = NULL;
+    BufferEntry* source = NULL;
+    int code = buffer_lookup((uint32_t)f[0], &destination);
+    if (code != 0)
+        return buffer_result(e, w, 0, code);
+    code = buffer_lookup((uint32_t)f[1], &source);
+    if (code != 0)
+        return buffer_result(e, w, 0, code);
+    if (destination->kind != source->kind || destination->components != source->components)
+        return buffer_result(e, w, 0, EINVAL);
+    void* destination_ptr = NULL;
+    void* source_ptr = NULL;
+    size_t destination_size = 0;
+    size_t source_size = 0;
+    if (bend_mem_handle_view(destination->memory, &destination_ptr, &destination_size) != BEND_MEM_OK ||
+        bend_mem_handle_view(source->memory, &source_ptr, &source_size) != BEND_MEM_OK ||
+        !destination_ptr || !source_ptr || destination_size != source_size)
+        return buffer_result(e, w, 0, EIO);
+    memcpy(destination_ptr, source_ptr, source_size);
+    return buffer_result(e, w, term_pak(CID(Unit), 0), 0);
+}
+static void __attribute__((constructor)) buffer_copy_use(void) { io_eff(CID(copy), buffer_copy_run); }
+#endif
+
+#ifdef CID(copy)
+Term buffer_copy_run(Env e, Term* f, IoWork* w)
+{
+    BufferEntry* destination = NULL;
+    BufferEntry* source = NULL;
+    int code = buffer_lookup((uint32_t)f[0], &destination);
+    if (code != 0)
+        return buffer_result(e, w, 0, code);
+    code = buffer_lookup((uint32_t)f[1], &source);
+    if (code != 0)
+        return buffer_result(e, w, 0, code);
+    if (destination->kind != source->kind || destination->components != source->components)
+        return buffer_result(e, w, 0, EINVAL);
+    void* destination_ptr = NULL;
+    void* source_ptr = NULL;
+    size_t destination_size = 0;
+    size_t source_size = 0;
+    if (bend_mem_handle_view(destination->memory, &destination_ptr, &destination_size) != BEND_MEM_OK ||
+        bend_mem_handle_view(source->memory, &source_ptr, &source_size) != BEND_MEM_OK ||
+        !destination_ptr || !source_ptr || destination_size != source_size)
+        return buffer_result(e, w, 0, EIO);
+    memcpy(destination_ptr, source_ptr, source_size);
+    return buffer_result(e, w, term_pak(CID(Unit), 0), 0);
+}
+static void __attribute__((constructor)) buffer_copy_use(void) { io_eff(CID(copy), buffer_copy_run); }
+#endif
+
 #ifdef CID(destroy)
 Term buffer_destroy_run(Env e, Term* f, IoWork* w)
 {
@@ -280,3 +336,18 @@ Term buffer_destroy_run(Env e, Term* f, IoWork* w)
 }
 static void __attribute__((constructor)) buffer_destroy_use(void) { io_eff(CID(destroy), buffer_destroy_run); }
 #endif
+
+int bend_buffer_view(uint32_t handle, void **out_ptr, size_t *out_size, uint32_t *out_stride)
+{
+    BufferEntry *entry = NULL;
+    void *ptr = NULL;
+    size_t size = 0;
+    if (!out_ptr || !out_size || !out_stride) return EINVAL;
+    *out_ptr = NULL; *out_size = 0; *out_stride = 0;
+    if (buffer_lookup(handle, &entry) != 0) return EINVAL;
+    if (bend_mem_handle_view(entry->memory, &ptr, &size) != BEND_MEM_OK || !ptr) return EINVAL;
+    uint32_t width = buffer_width(entry->kind);
+    if (!width || size != (size_t)entry->components * sizeof(uint32_t)) return EINVAL;
+    *out_ptr = ptr; *out_size = size; *out_stride = width * (uint32_t)sizeof(uint32_t);
+    return 0;
+}

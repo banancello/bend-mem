@@ -1,0 +1,11 @@
+#ifndef BEND_GFX_H
+#define BEND_GFX_H
+#include <stdint.h>
+int gfx_init(uint32_t window, uint32_t *out);
+int gfx_begin_frame(uint32_t gfx, float r, float g, float b, float a);
+int gfx_create_shader(uint32_t gfx, const char *vs, const char *fs, uint32_t *out);
+int gfx_bind_instance_buffer(uint32_t gfx, uint32_t buffer, uint32_t stride, uint32_t *out);
+int gfx_draw_instanced(uint32_t gfx, uint32_t shader, uint32_t buffer, uint32_t count);
+int gfx_end_frame(uint32_t gfx);
+int gfx_shutdown(uint32_t gfx);
+#endif

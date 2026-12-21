@@ -1,5 +1,19 @@
 #include "mem_handle.h"
+#include "arena_bridge.h"
 
+#ifndef io_res
+#pragma clang diagnostic ignored "-Wextra-tokens"
+typedef uintptr_t Term;
+typedef void* Env;
+typedef struct IoWork { int code; const char* text; } IoWork;
+extern Term io_res(Env e, IoWork* w, Term value);
+extern Term term_pak(uint32_t cid, uint32_t value);
+extern void io_eff(uint32_t cid, Term (*run)(Env, Term*, IoWork*));
+#endif
+#ifndef CID
+#define C_ID(x) 0
+#define CID C_ID
+#endif
 #include <errno.h>
 #include <stdint.h>
 #include <stddef.h>
@@ -12,6 +26,7 @@ typedef struct ArenaEntry {
     BendMemHandle memory;
     uint32_t capacity;
     uint32_t used;
+    uint32_t peak_used;
     uint32_t generation;
     int active;
     int retired;
@@ -62,7 +77,6 @@ static int arena_lookup(uint32_t handle, ArenaEntry** out_entry)
 }
 
 #ifdef CID(create)
-
 Term arena_create_run(Env e, Term* f, IoWork* w)
 {
     uint32_t capacity = (uint32_t)f[0];
@@ -96,6 +110,7 @@ Term arena_create_run(Env e, Term* f, IoWork* w)
     entry->memory = memory;
     entry->capacity = capacity;
     entry->used = 0;
+    entry->peak_used = 0;
     entry->active = 1;
 
     uint32_t handle = (entry->generation << ARENA_SLOT_BITS) |
@@ -110,8 +125,8 @@ static void __attribute__((constructor)) arena_create_use(void)
 
 #endif
 
-#ifdef CID(alloc)
 
+#ifdef CID(alloc)
 Term arena_alloc_run(Env e, Term* f, IoWork* w)
 {
     uint32_t handle = (uint32_t)f[0];
@@ -140,6 +155,7 @@ Term arena_alloc_run(Env e, Term* f, IoWork* w)
     }
 
     entry->used = offset + size;
+    if (entry->used > entry->peak_used) entry->peak_used = entry->used;
     return arena_result(e, w, (Term)offset, 0);
 }
 
@@ -150,8 +166,8 @@ static void __attribute__((constructor)) arena_alloc_use(void)
 
 #endif
 
-#ifdef CID(checkpoint)
 
+#ifdef CID(checkpoint)
 Term arena_checkpoint_run(Env e, Term* f, IoWork* w)
 {
     uint32_t handle = (uint32_t)f[0];
@@ -174,8 +190,8 @@ static void __attribute__((constructor)) arena_checkpoint_use(void)
 
 #endif
 
-#ifdef CID(restore_raw)
 
+#ifdef CID(restore_raw)
 Term arena_restore_raw_run(Env e, Term* f, IoWork* w)
 {
     uint32_t handle = (uint32_t)f[0];
@@ -203,8 +219,8 @@ static void __attribute__((constructor)) arena_restore_raw_use(void)
 
 #endif
 
-#ifdef CID(reset)
 
+#ifdef CID(reset)
 Term arena_reset_run(Env e, Term* f, IoWork* w)
 {
     uint32_t handle = (uint32_t)f[0];
@@ -226,8 +242,8 @@ static void __attribute__((constructor)) arena_reset_use(void)
 
 #endif
 
-#ifdef CID(destroy)
 
+#ifdef CID(destroy)
 Term arena_destroy_run(Env e, Term* f, IoWork* w)
 {
     uint32_t handle = (uint32_t)f[0];
@@ -263,3 +279,59 @@ static void __attribute__((constructor)) arena_destroy_use(void)
 }
 
 #endif
+
+
+int bend_arena_io_view(uint32_t handle, uint32_t offset, size_t size,
+                       void **out_ptr, uint32_t *out_used, uint32_t *out_capacity)
+{
+    ArenaEntry* entry = NULL;
+    void* base = NULL;
+    size_t bytes = 0;
+    if (out_ptr == NULL || out_used == NULL || out_capacity == NULL)
+        return EINVAL;
+    *out_ptr = NULL;
+    if (arena_lookup(handle, &entry) != 0)
+        return EINVAL;
+    if (bend_mem_handle_view(entry->memory, &base, &bytes) != BEND_MEM_OK ||
+        bytes != entry->capacity)
+        return EINVAL;
+    if (offset > entry->used || size > (size_t)(entry->used - offset) ||
+        offset > entry->capacity || size > (size_t)(entry->capacity - offset))
+        return EINVAL;
+    *out_ptr = (unsigned char*)base + offset;
+    *out_used = entry->used;
+    *out_capacity = entry->capacity;
+    return 0;
+}
+
+int bend_arena_io_reserve(uint32_t handle, size_t size, size_t alignment,
+                          uint32_t *out_offset, void **out_ptr)
+{
+    ArenaEntry* entry = NULL;
+    void* base = NULL;
+    size_t bytes = 0;
+    size_t start;
+    size_t padding;
+    if (out_offset == NULL || out_ptr == NULL || size == 0 ||
+        alignment == 0 || (alignment & (alignment - 1u)) != 0)
+        return EINVAL;
+    *out_ptr = NULL;
+    if (arena_lookup(handle, &entry) != 0)
+        return EINVAL;
+    if (bend_mem_handle_view(entry->memory, &base, &bytes) != BEND_MEM_OK ||
+        bytes != entry->capacity)
+        return EINVAL;
+    start = entry->used;
+    padding = (alignment - (start & (alignment - 1u))) & (alignment - 1u);
+    if (padding > SIZE_MAX - start || size > SIZE_MAX - start - padding)
+        return EOVERFLOW;
+    start += padding;
+    if (start > entry->capacity || size > (size_t)entry->capacity - start)
+        return ENOSPC;
+    entry->used = (uint32_t)(start + size);
+    if (entry->used > entry->peak_used)
+        entry->peak_used = entry->used;
+    *out_offset = (uint32_t)start;
+    *out_ptr = (unsigned char*)base + start;
+    return 0;
+}

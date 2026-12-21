@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 #ifndef io_res
 #pragma clang diagnostic ignored "-Wextra-tokens"
@@ -24,6 +25,12 @@ extern void io_eff(uint32_t cid, Term (*run)(Env, Term*, IoWork*));
 #define ECS_GENERATION_MAX (UINT32_MAX >> ECS_SLOT_BITS)
 #define ECS_ENTITY_CAPACITY (ECS_SLOT_MASK + 1u)
 #define ECS_MAX_WORLDS 16u
+#define ECS_SNAPSHOT_SLOT_BITS 5u
+#define ECS_SNAPSHOT_SLOT_MASK ((1u << ECS_SNAPSHOT_SLOT_BITS) - 1u)
+#define ECS_SNAPSHOT_GENERATION_MAX (UINT32_MAX >> ECS_SNAPSHOT_SLOT_BITS)
+#define ECS_MAX_SNAPSHOTS 16u
+#define ECS_SNAPSHOT_MAGIC UINT32_C(0x45435353)
+#define ECS_SNAPSHOT_VERSION 1u
 
 /* Handles use 11 low zero-based slot bits and 21 high generation bits. */
 /* A nonzero generation keeps handle zero invalid while all 2048 slots remain addressable. */
@@ -45,6 +52,23 @@ typedef struct EcsWorld {
 } EcsWorld;
 
 static EcsWorld ecs_worlds[ECS_MAX_WORLDS];
+
+typedef struct EcsSnapshot {
+    uint32_t magic;
+    uint32_t version;
+    uint32_t world_id;
+    uint32_t world_generation;
+    uint32_t generation;
+    uint8_t active;
+    uint8_t retired;
+    EcsEntitySlot entities[ECS_ENTITY_CAPACITY];
+} EcsSnapshot;
+
+static EcsSnapshot ecs_snapshots[ECS_MAX_SNAPSHOTS];
+
+/* Snapshots copy only metadata: header plus 2048 entity slots; component data stays in Buffers. */
+/* Snapshot handles use 5 low bits for slot+1 and 27 high bits for generation; zero is invalid. */
+/* ECS_MAX_SNAPSHOTS is 16; max-generation retired entity slots remain permanent tombstones. */
 
 static Term ecs_result(Env e, IoWork* w, Term value, int code)
 {
@@ -343,4 +367,78 @@ static void __attribute__((constructor)) ecs_query_next_use(void)
 {
     io_eff(CID(query_next), ecs_query_next_run);
 }
+#endif
+
+#ifdef CID(world_snapshot)
+Term ecs_world_snapshot_run(Env e, Term* f, IoWork* w)
+{
+    EcsWorld* world = NULL;
+    uint32_t world_handle = (uint32_t)f[0];
+    uint32_t world_slot = world_handle & ECS_SLOT_MASK;
+    int code = ecs_lookup_world(world_handle, &world);
+    if (code != 0)
+        return ecs_result(e, w, 0, code);
+    for (uint32_t i = 0; i < ECS_MAX_SNAPSHOTS; ++i) {
+        EcsSnapshot* snapshot = &ecs_snapshots[i];
+        if (!snapshot->active && !snapshot->retired) {
+            if (snapshot->generation == 0)
+                snapshot->generation = 1;
+            snapshot->magic = ECS_SNAPSHOT_MAGIC;
+            snapshot->version = ECS_SNAPSHOT_VERSION;
+            snapshot->world_id = world_slot;
+            snapshot->world_generation = world->generation;
+            memcpy(snapshot->entities, world->entities, sizeof(EcsEntitySlot) * ECS_ENTITY_CAPACITY);
+            snapshot->active = 1;
+            uint32_t handle = (snapshot->generation << ECS_SNAPSHOT_SLOT_BITS) | (i + 1u);
+            return ecs_result(e, w, (Term)handle, 0);
+        }
+    }
+    return ecs_result(e, w, 0, ENOSPC);
+}
+static void __attribute__((constructor)) ecs_world_snapshot_use(void) { io_eff(CID(world_snapshot), ecs_world_snapshot_run); }
+#endif
+
+#ifdef CID(world_restore)
+Term ecs_world_restore_run(Env e, Term* f, IoWork* w)
+{
+    EcsWorld* world = NULL;
+    uint32_t world_handle = (uint32_t)f[0];
+    uint32_t snapshot_handle = (uint32_t)f[1];
+    uint32_t slot_code = snapshot_handle & ECS_SNAPSHOT_SLOT_MASK;
+    uint32_t generation = snapshot_handle >> ECS_SNAPSHOT_SLOT_BITS;
+    if (snapshot_handle == 0 || slot_code == 0 || slot_code > ECS_MAX_SNAPSHOTS || generation == 0)
+        return ecs_result(e, w, 0, EINVAL);
+    EcsSnapshot* snapshot = &ecs_snapshots[slot_code - 1u];
+    if (!snapshot->active || snapshot->generation != generation || snapshot->magic != ECS_SNAPSHOT_MAGIC || snapshot->version != ECS_SNAPSHOT_VERSION)
+        return ecs_result(e, w, 0, EINVAL);
+    int code = ecs_lookup_world(world_handle, &world);
+    if (code != 0 || snapshot->world_id != (world_handle & ECS_SLOT_MASK) || snapshot->world_generation != world->generation)
+        return ecs_result(e, w, 0, EINVAL);
+    memcpy(world->entities, snapshot->entities, sizeof(EcsEntitySlot) * ECS_ENTITY_CAPACITY);
+    return ecs_result(e, w, term_pak(CID(Unit), 0), 0);
+}
+static void __attribute__((constructor)) ecs_world_restore_use(void) { io_eff(CID(world_restore), ecs_world_restore_run); }
+#endif
+
+#ifdef CID(snapshot_destroy)
+Term ecs_snapshot_destroy_run(Env e, Term* f, IoWork* w)
+{
+    uint32_t handle = (uint32_t)f[0];
+    uint32_t slot_code = handle & ECS_SNAPSHOT_SLOT_MASK;
+    uint32_t generation = handle >> ECS_SNAPSHOT_SLOT_BITS;
+    if (handle == 0 || slot_code == 0 || slot_code > ECS_MAX_SNAPSHOTS || generation == 0)
+        return ecs_result(e, w, 0, EINVAL);
+    EcsSnapshot* snapshot = &ecs_snapshots[slot_code - 1u];
+    if (!snapshot->active || snapshot->generation != generation || snapshot->magic != ECS_SNAPSHOT_MAGIC || snapshot->version != ECS_SNAPSHOT_VERSION)
+        return ecs_result(e, w, 0, EINVAL);
+    snapshot->active = 0;
+    snapshot->magic = 0;
+    snapshot->version = 0;
+    if (snapshot->generation == ECS_SNAPSHOT_GENERATION_MAX)
+        snapshot->retired = 1;
+    else
+        snapshot->generation += 1;
+    return ecs_result(e, w, term_pak(CID(Unit), 0), 0);
+}
+static void __attribute__((constructor)) ecs_snapshot_destroy_use(void) { io_eff(CID(snapshot_destroy), ecs_snapshot_destroy_run); }
 #endif
