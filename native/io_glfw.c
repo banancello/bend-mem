@@ -14,7 +14,7 @@ extern void io_eff(uint32_t cid, Term (*run)(Env, Term*, IoWork*));
 #include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>
-typedef struct IoWindow { GLFWwindow* window; double last_time; float delta_time; IoBus bus; int active; } IoWindow;
+typedef struct IoWindow { GLFWwindow* window; double last_time; float delta_time; IoBus bus; int key_states[7]; int mouse_states[3]; int active; } IoWindow;
 static IoWindow windows[16];
 int io_glfw_init(uint32_t width,uint32_t height,uint32_t title_id,uint32_t* out_handle){
  (void)title_id; if(!out_handle||!width||!height)return EINVAL;
@@ -31,7 +31,7 @@ int io_glfw_poll(uint32_t h,uint32_t arena,uint32_t* count){
  IoWindow*w=io_window(h);if(!w||!count)return EINVAL;
  glfwPollEvents();int e=io_bus_init(&w->bus,arena);if(e)return e;
  int keys[]={GLFW_KEY_SPACE,GLFW_KEY_ESCAPE,GLFW_KEY_ENTER,GLFW_KEY_LEFT,GLFW_KEY_RIGHT,GLFW_KEY_UP,GLFW_KEY_DOWN};
- for(size_t i=0;i<sizeof(keys)/sizeof(keys[0]);i++){int s=glfwGetKey(w->window,keys[i]);if(s==GLFW_PRESS){IoEvent ev={IO_EVENT_KEY_DOWN,keys[i],0,0,0,s,0,0};if((e=io_bus_push(&w->bus,&ev)))return e;}}
+ for(size_t i=0;i<sizeof(keys)/sizeof(keys[0]);i++){int s=glfwGetKey(w->window,keys[i])==GLFW_PRESS; if(s!=w->key_states[i]){IoEvent ev={s?IO_EVENT_KEY_DOWN:IO_EVENT_KEY_UP,keys[i],0,0,0,s,0,0};if((e=io_bus_push(&w->bus,&ev)))return e;w->key_states[i]=s;}} for(int i=0;i<3;i++){int s=glfwGetMouseButton(w->window,i)==GLFW_PRESS;if(s!=w->mouse_states[i]){IoEvent ev={IO_EVENT_MOUSE_BUTTON,0,0,0,i,s,0,0};if((e=io_bus_push(&w->bus,&ev)))return e;w->mouse_states[i]=s;}}
  double x=0,y=0;glfwGetCursorPos(w->window,&x,&y);IoEvent move={IO_EVENT_MOUSE_MOVE,0,(float)x,(float)y,0,0,0,0};if((e=io_bus_push(&w->bus,&move)))return e;
  int width=0,height=0;glfwGetWindowSize(w->window,&width,&height);IoEvent resize={IO_EVENT_WINDOW_RESIZE,0,0,0,0,0,(uint32_t)width,(uint32_t)height};if((e=io_bus_push(&w->bus,&resize)))return e;
  double now=glfwGetTime();w->delta_time=(float)(now-w->last_time);w->last_time=now;return io_bus_count(&w->bus,count);
