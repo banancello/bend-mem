@@ -47,7 +47,7 @@ io-glfw: build/io_glfw.o build/io_bus.o
 
 build/gfx_ecs_demo: examples/gfx_ecs_demo.bend src/ecs.bend src/ecs.c src/buffer.bend src/buffer.c src/arena.bend src/arena.c src/io.bend src/gfx.bend native/gfx_gl.c native/io_glfw.c native/io_bus.c native/mem_handle.c native/mem_sys.c examples/gfx_ecs.vert examples/gfx_ecs.frag | build
 	$(BEND) examples/gfx_ecs_demo.bend -o build/gfx_ecs_demo.c
-	$(CC) $(BEND_CFLAGS) -I native build/gfx_ecs_demo.c src/ecs.c src/buffer.c src/arena.c native/gfx_gl.c native/io_glfw.c native/io_bus.c native/mem_handle.c native/mem_sys.c -lglfw -lGL -ldl -lpthread -lm -o $@
+	$(CC) $(BEND_CFLAGS) -I native build/gfx_ecs_demo.c native/io_bus.c native/mem_handle.c native/mem_sys.c -lglfw -lGL -ldl -lpthread -lm -o $@
 
 example-gfx: build/gfx_ecs_demo
 	./build/gfx_ecs_demo
