@@ -5,14 +5,13 @@
 typedef uintptr_t Term;
 typedef void* Env;
 typedef struct IoWork { int code; const char* text; } IoWork;
-#ifndef CID
-#define C_ID(x) 0
-#define CID C_ID
-
 extern Term io_res(Env e, IoWork* w, Term value);
 extern Term term_pak(uint32_t cid, uint32_t value);
 extern void io_eff(uint32_t cid, Term (*run)(Env, Term*, IoWork*));
-
+#endif
+#ifndef CID
+#define C_ID(x) 0
+#define CID C_ID
 #endif
 #include <errno.h>
 #include <stdint.h>
