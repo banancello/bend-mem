@@ -114,12 +114,10 @@ def handle_key_event(is_key_down: Bool, is_restore_key: Bool, +world0: U32, +wor
         Unit <- IO.try(Unit, Gfx.draw_instanced(gfx, shader, gpu_buffer, draw_count))
         Unit <- IO.try(Unit, Gfx.end_frame(gfx))
         Unit <- scan_events(U32.is_eq(event_count, 0), 0, event_count, window, world0, world1, world2, world3, world4, snapshot0, snapshot1, snapshot2, snapshot3, snapshot4)
-        run_loop(U32.is_eq(should_close, 1), window, arena, gfx, shader, gpu_buffer, world0, world1, world2, world3, world4, snapshot0, snapshot1, snapshot2, snapshot3, snapshot4, positions, velocities, colors, instances, ecs_count, draw_count)
+        run_loop(U32.is_eq(should_close, 1), window, arena, gfx, shader, gpu_buffer, world0, world1, world2, world3, world4, snapshot0, snapshot1, snapshot2, snapshot3, snapshot4, positions, velocities, colors, instances, 2047, 10235)
 
 def main() -> IO(Unit):
   do IO<Unit>:
-    ecs_count: U32 = 2047
-    draw_count: U32 = 10235
     +world0: U32 <- IO.try(U32, Ecs.create_world())
     +world1: U32 <- IO.try(U32, Ecs.create_world())
     +world2: U32 <- IO.try(U32, Ecs.create_world())
@@ -129,7 +127,7 @@ def main() -> IO(Unit):
     +velocities: U32 <- IO.try(U32, Buffer.create(Buffer.BufferVec3{}, 10240))
     +colors: U32 <- IO.try(U32, Buffer.create(Buffer.BufferF32{}, 10240))
     +instances: U32 <- IO.try(U32, Buffer.create(Buffer.BufferMat4{}, 10240))
-    Unit <- finish_seed(U32.is_eq(ecs_count, 0), 0, ecs_count, world0, 0, positions, velocities, colors, instances)
+    Unit <- finish_seed(False{}, 0, 2047, world0, 0, positions, velocities, colors, instances)
     Unit <- finish_seed(U32.is_eq(ecs_count, 0), 0, ecs_count, world1, 2048, positions, velocities, colors, instances)
     Unit <- finish_seed(U32.is_eq(ecs_count, 0), 0, ecs_count, world2, 4096, positions, velocities, colors, instances)
     Unit <- finish_seed(U32.is_eq(ecs_count, 0), 0, ecs_count, world3, 6144, positions, velocities, colors, instances)
@@ -153,8 +151,8 @@ def main() -> IO(Unit):
     +window: U32 <- IO.try(U32, Io.init(1280, 720, 0))
     +arena: U32 <- IO.try(U32, Arena.create(1048576))
     +gfx: U32 <- IO.try(U32, Gfx.init(window))
-    shader: U32 <- IO.try(U32, Gfx.create_shader(gfx, "examples/gfx_ecs.vert", "examples/gfx_ecs.frag"))
-    gpu_buffer: U32 <- IO.try(U32, Gfx.bind_instance_buffer(gfx, instances, 64))
+    +shader: U32 <- IO.try(U32, Gfx.create_shader(gfx, "examples/gfx_ecs.vert", "examples/gfx_ecs.frag"))
+    +gpu_buffer: U32 <- IO.try(U32, Gfx.bind_instance_buffer(gfx, instances, 64))
     IO.print("bend-mem ECS demo: 10235 renderable ECS entities + 5 rewind markers; 10235 GPU instances; press R to restore five snapshots")
     Unit <- run_loop(False{}, window, arena, gfx, shader, gpu_buffer, world0, world1, world2, world3, world4, snapshot0, snapshot1, snapshot2, snapshot3, snapshot4, positions, velocities, colors, instances, ecs_count, draw_count)
     Unit <- IO.try(Unit, Gfx.shutdown(gfx))
