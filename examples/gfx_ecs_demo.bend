@@ -59,7 +59,7 @@ def update_instances(done: Bool, +cursor: U32, count: U32, +world: U32, +positio
         Unit <- IO.try(Unit, Buffer.write_mat4_component(instances, slot, 2, pz))
         Unit <- IO.try(Unit, Buffer.write_mat4_component(instances, slot, 3, color))
         next: U32 = U32.add(slot, 1)
-        update_instances(U32.is_gte(next, count), next, count, world, positions, velocities, colors, instances)
+        update_instances(U32.is_eq(next, count), next, count, world, positions, velocities, colors, instances)
 
 def handle_event(is_r: Bool, +world: U32, snapshot: U32) -> IO(Unit):
   match is_r:
@@ -88,7 +88,7 @@ def scan_events(done: Bool, +index: U32, total: U32, +window: U32, +world: U32, 
         is_key_down: Bool = U32.is_eq(kind, 1)
         is_restore_key: Bool = U32.is_eq(key, 82)
         Unit <- handle_key_event(is_key_down, is_restore_key, world, snapshot)
-        scan_events(U32.is_gte(U32.add(index, 1), total), U32.add(index, 1), total, window, world, snapshot)
+        scan_events(U32.is_eq(U32.add(index, 1), total), U32.add(index, 1), total, window, world, snapshot)
 
 def run_loop(closed: Bool, +window: U32, +arena: U32, +gfx: U32, shader: U32, gpu_buffer: U32, +world: U32, snapshot: U32, +positions: U32, +velocities: U32, +colors: U32, +instances: U32, count: U32) -> IO(Unit):
   match closed:
@@ -107,7 +107,7 @@ def run_loop(closed: Bool, +window: U32, +arena: U32, +gfx: U32, shader: U32, gp
 
 def main() -> IO(Unit):
   do IO<Unit>:
-    count: U32 = 20000
+    count: U32 = 10000
     +world: U32 <- IO.try(U32, Ecs.create_world())
     +positions: U32 <- IO.try(U32, Buffer.create(Buffer.BufferVec3{}, 50000))
     +velocities: U32 <- IO.try(U32, Buffer.create(Buffer.BufferVec3{}, 50000))
@@ -122,7 +122,7 @@ def main() -> IO(Unit):
     +gfx: U32 <- IO.try(U32, Gfx.init(window))
     shader: U32 <- IO.try(U32, Gfx.create_shader(gfx, "examples/gfx_ecs.vert", "examples/gfx_ecs.frag"))
     gpu_buffer: U32 <- IO.try(U32, Gfx.bind_instance_buffer(gfx, instances, 64))
-    IO.print("bend-mem ECS instancing demo: 20000 entities; press R to restore ECS snapshot")
+    IO.print("bend-mem ECS instancing demo: 10000 entities; press R to restore ECS snapshot")
     Unit <- run_loop(False{}, window, arena, gfx, shader, gpu_buffer, world, snapshot, positions, velocities, colors, instances, count)
     Unit <- IO.try(Unit, Gfx.shutdown(gfx))
     Unit <- IO.try(Unit, Io.shutdown(window))
