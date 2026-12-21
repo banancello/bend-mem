@@ -4,7 +4,7 @@ BEND ?= bend
 BEND_CFLAGS ?= -std=c11 -O2
 NATIVE_LIBS ?= -lpthread -lm
 
-.PHONY: all clean test bench example-ecs
+.PHONY: all clean test bench example-ecs io-glfw
 
 all: build/mem_sys.o build/mem_handle.o build/ecs.o
 
@@ -26,12 +26,24 @@ build/test_handle: tests/test_handle.c build/mem_handle.o build/mem_sys.o
 build/test_sys: tests/test_sys.c build/mem_sys.o
 	$(CC) $(CFLAGS) -I native $^ -o $@
 
-test: all build/test_handle build/test_sys
+build/test_io_headless: tests/test_io_headless.c native/io_bus.c native/io_bus.h native/arena_bridge.h | build
+	$(CC) $(CFLAGS) -I native tests/test_io_headless.c native/io_bus.c -o $@
+
+build/io_glfw.o: native/io_glfw.c native/io_bus.h | build
+	$(CC) $(CFLAGS) -I native -c native/io_glfw.c -o $@
+
+build/io_bus.o: native/io_bus.c native/io_bus.h native/arena_bridge.h | build
+	$(CC) $(CFLAGS) -I native -c native/io_bus.c -o $@
+
+io-glfw: build/io_glfw.o build/io_bus.o
+
+test: all build/test_handle build/test_sys build/test_io_headless
 	test "$(shell $(BEND) version)" = "bend 2.0.41"
 	$(BEND) tests/test_math.bend
 	$(BEND) PROOF.bend
 	./build/test_handle
 	./build/test_sys
+	./build/test_io_headless
 	$(BEND) tests/test_mem.bend -o build/test_mem.c
 	$(CC) $(BEND_CFLAGS) -I native build/test_mem.c native/mem_handle.c native/mem_sys.c $(NATIVE_LIBS) -o build/test_mem
 	./build/test_mem

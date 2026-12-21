@@ -1,0 +1,63 @@
+#include "io_bus.h"
+#include <string.h>
+#ifndef io_res
+typedef uintptr_t Term;
+typedef void* Env;
+typedef struct IoWork { int code; const char* text; } IoWork;
+#define C_ID(x) 0
+#define CID C_ID
+extern Term io_res(Env e, IoWork* w, Term value);
+extern Term term_pak(uint32_t cid, uint32_t value);
+extern void io_eff(uint32_t cid, Term (*run)(Env, Term*, IoWork*));
+#endif
+#include <GLFW/glfw3.h>
+#include <errno.h>
+#include <stdint.h>
+#include <stdlib.h>
+typedef struct IoWindow { GLFWwindow* window; double last_time; float delta_time; IoBus bus; int active; } IoWindow;
+static IoWindow windows[16];
+int io_glfw_init(uint32_t width,uint32_t height,uint32_t title_id,uint32_t* out_handle){
+ (void)title_id; if(!out_handle||!width||!height)return EINVAL;
+ if(!glfwInit())return EIO;
+ for(uint32_t i=0;i<16;i++)if(!windows[i].active){
+  GLFWwindow*w=glfwCreateWindow((int)width,(int)height,"bend-mem",NULL,NULL);
+  if(!w){glfwTerminate();return EIO;}
+  windows[i].window=w;windows[i].last_time=glfwGetTime();windows[i].active=1;*out_handle=i+1;return 0;
+ }
+ glfwTerminate();return ENOSPC;
+}
+static IoWindow* io_window(uint32_t h){if(!h||h>16||!windows[h-1].active)return NULL;return &windows[h-1];}
+int io_glfw_poll(uint32_t h,uint32_t arena,uint32_t* count){
+ IoWindow*w=io_window(h);if(!w||!count)return EINVAL;
+ glfwPollEvents();int e=io_bus_init(&w->bus,arena);if(e)return e;
+ int keys[]={GLFW_KEY_SPACE,GLFW_KEY_ESCAPE,GLFW_KEY_ENTER,GLFW_KEY_LEFT,GLFW_KEY_RIGHT,GLFW_KEY_UP,GLFW_KEY_DOWN};
+ for(size_t i=0;i<sizeof(keys)/sizeof(keys[0]);i++){int s=glfwGetKey(w->window,keys[i]);if(s==GLFW_PRESS){IoEvent ev={IO_EVENT_KEY_DOWN,keys[i],0,0,0,s,0,0};if((e=io_bus_push(&w->bus,&ev)))return e;}}
+ double x=0,y=0;glfwGetCursorPos(w->window,&x,&y);IoEvent move={IO_EVENT_MOUSE_MOVE,0,(float)x,(float)y,0,0,0,0};if((e=io_bus_push(&w->bus,&move)))return e;
+ int width=0,height=0;glfwGetWindowSize(w->window,&width,&height);IoEvent resize={IO_EVENT_WINDOW_RESIZE,0,0,0,0,0,(uint32_t)width,(uint32_t)height};if((e=io_bus_push(&w->bus,&resize)))return e;
+ double now=glfwGetTime();w->delta_time=(float)(now-w->last_time);w->last_time=now;return io_bus_count(&w->bus,count);
+}
+int io_glfw_should_close(uint32_t h){IoWindow*w=io_window(h);return w?glfwWindowShouldClose(w->window):1;}
+float io_glfw_delta_time(uint32_t h){IoWindow*w=io_window(h);return w?w->delta_time:0.0f;}
+int io_glfw_shutdown(uint32_t h){IoWindow*w=io_window(h);if(!w)return EINVAL;glfwDestroyWindow(w->window);w->window=NULL;w->active=0;glfwTerminate();return 0;}
+
+static Term io_glfw_result(Env e,IoWork*w,Term value,int code){w->code=code;w->text=NULL;return io_res(e,w,value);}
+#ifdef CID(init)
+Term io_init_run(Env e,Term*f,IoWork*w){uint32_t h=0;int c=io_glfw_init((uint32_t)f[0],(uint32_t)f[1],(uint32_t)f[2],&h);return io_glfw_result(e,w,(Term)h,c);}
+static void __attribute__((constructor)) io_init_use(void){io_eff(CID(init),io_init_run);}
+#endif
+#ifdef CID(poll)
+Term io_poll_run(Env e,Term*f,IoWork*w){uint32_t n=0;int c=io_glfw_poll((uint32_t)f[0],(uint32_t)f[1],&n);return io_glfw_result(e,w,(Term)n,c);}
+static void __attribute__((constructor)) io_poll_use(void){io_eff(CID(poll),io_poll_run);}
+#endif
+#ifdef CID(should_close)
+Term io_should_close_run(Env e,Term*f,IoWork*w){int c=io_glfw_should_close((uint32_t)f[0]);return io_glfw_result(e,w,(Term)(c!=0),0);}
+static void __attribute__((constructor)) io_should_close_use(void){io_eff(CID(should_close),io_should_close_run);}
+#endif
+#ifdef CID(delta_time)
+Term io_delta_time_run(Env e,Term*f,IoWork*w){float v=io_glfw_delta_time((uint32_t)f[0]);uint32_t bits=0;memcpy(&bits,&v,sizeof(bits));return io_glfw_result(e,w,(Term)bits,0);}
+static void __attribute__((constructor)) io_delta_time_use(void){io_eff(CID(delta_time),io_delta_time_run);}
+#endif
+#ifdef CID(shutdown)
+Term io_shutdown_run(Env e,Term*f,IoWork*w){int c=io_glfw_shutdown((uint32_t)f[0]);return io_glfw_result(e,w,term_pak(CID(Unit),0),c);}
+static void __attribute__((constructor)) io_shutdown_use(void){io_eff(CID(shutdown),io_shutdown_run);}
+#endif

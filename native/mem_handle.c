@@ -104,3 +104,16 @@ BendMemStatus bend_mem_handle_free(BendMemHandle handle)
         entry->generation += 1;
     return BEND_MEM_OK;
 }
+
+BendMemStatus bend_mem_handle_view(BendMemHandle handle, void** out_ptr, size_t* out_size_bytes)
+{
+    BendMemHandleEntry* entry = NULL;
+    BendMemStatus status = bend_mem_handle_lookup(handle, &entry);
+    if (status != BEND_MEM_OK)
+        return status;
+    if (out_ptr == NULL || out_size_bytes == NULL)
+        return BEND_MEM_ERR_INVALID_ARG;
+    *out_ptr = entry->ptr;
+    *out_size_bytes = entry->size_bytes;
+    return BEND_MEM_OK;
+}
