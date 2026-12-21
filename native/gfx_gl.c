@@ -47,7 +47,7 @@ Term gfx_init_run(Env e,Term*f,IoWork*w){uint32_t h=0;int c=gfx_init((uint32_t)f
 Term gfx_begin_frame_run(Env e,Term*f,IoWork*w){float v[4];for(int i=0;i<4;i++){uint32_t bits=(uint32_t)f[i+1];memcpy(&v[i],&bits,4);}int c=gfx_begin_frame((uint32_t)f[0],v[0],v[1],v[2],v[3]);return result(e,w,0,c);}static void __attribute__((constructor)) gfx_begin_frame_use(void){io_eff(CID(begin_frame),gfx_begin_frame_run);}
 #endif
 #ifdef CID(create_shader)
-Term gfx_create_shader_run(Env e,Term*f,IoWork*w){uint32_t h=0;int c=gfx_create_shader((uint32_t)f[0],(const char*)(uintptr_t)f[1],(const char*)(uintptr_t)f[2],&h);return result(e,w,h,c);}static void __attribute__((constructor)) gfx_create_shader_use(void){io_eff(CID(create_shader),gfx_create_shader_run);}
+Term gfx_create_shader_run(Env e,Term*f,IoWork*w){uint32_t h=0;uint64_t vs_len=0,fs_len=0;char*vs=io_cstr(e,f[1],&vs_len);char*fs=io_cstr(e,f[2],&fs_len);if(!vs||!fs){free(vs);free(fs);return result(e,w,0,ENOMEM);}int c=gfx_create_shader((uint32_t)f[0],vs,fs,&h);free(vs);free(fs);return result(e,w,h,c);}static void __attribute__((constructor)) gfx_create_shader_use(void){io_eff(CID(create_shader),gfx_create_shader_run);}
 #endif
 #ifdef CID(bind_instance_buffer)
 Term gfx_bind_instance_buffer_run(Env e,Term*f,IoWork*w){uint32_t h=0;int c=gfx_bind_instance_buffer((uint32_t)f[0],(uint32_t)f[1],(uint32_t)f[2],&h);return result(e,w,h,c);}static void __attribute__((constructor)) gfx_bind_instance_buffer_use(void){io_eff(CID(bind_instance_buffer),gfx_bind_instance_buffer_run);}
