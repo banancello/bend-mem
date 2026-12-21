@@ -14,7 +14,7 @@ def component_velocity() -> U32:
 def component_color() -> U32:
   2
 
-def finish_seed(done: Bool, +i: U32, count: U32, +world: U32, +positions: U32, +velocities: U32, +colors: U32, +instances: U32) -> IO(Unit):
+@unsafe def finish_seed(done: Bool, +i: U32, count: U32, +world: U32, +positions: U32, +velocities: U32, +colors: U32, +instances: U32) -> IO(Unit):
   match done:
     case True{}:
       IO.pure(Unit, Unit{})
@@ -54,7 +54,7 @@ def finish_seed(done: Bool, +i: U32, count: U32, +world: U32, +positions: U32, +
         Unit <- IO.try(Unit, Buffer.write_mat4_component(instances, U32.add(instance_base, 4), 3, 0.65))
         finish_seed(U32.is_eq(U32.add(i, 1), count), U32.add(i, 1), count, world, positions, velocities, colors, instances)
 
-def update_instances(done: Bool, +cursor: U32, count: U32, +world: U32, +positions: U32, +velocities: U32, +colors: U32, +instances: U32) -> IO(Unit):
+@unsafe def update_instances(done: Bool, +cursor: U32, count: U32, +world: U32, +positions: U32, +velocities: U32, +colors: U32, +instances: U32) -> IO(Unit):
   match done:
     case True{}:
       IO.pure(Unit, Unit{})
@@ -111,7 +111,7 @@ def handle_key_event(is_key_down: Bool, is_restore_key: Bool, +world: U32, snaps
     case False{}:
       IO.pure(Unit, Unit{})
 
-def scan_events(done: Bool, +index: U32, total: U32, +window: U32, +world: U32, snapshot: U32) -> IO(Unit):
+@unsafe def scan_events(done: Bool, +index: U32, total: U32, +window: U32, +world: U32, snapshot: U32) -> IO(Unit):
   match done:
     case True{}:
       IO.pure(Unit, Unit{})
@@ -124,7 +124,7 @@ def scan_events(done: Bool, +index: U32, total: U32, +window: U32, +world: U32, 
         Unit <- handle_key_event(is_key_down, is_restore_key, world, snapshot)
         scan_events(U32.is_eq(U32.add(index, 1), total), U32.add(index, 1), total, window, world, snapshot)
 
-def run_loop(closed: Bool, +window: U32, +arena: U32, +gfx: U32, shader: U32, gpu_buffer: U32, +world: U32, snapshot: U32, +positions: U32, +velocities: U32, +colors: U32, +instances: U32, ecs_count: U32, draw_count: U32) -> IO(Unit):
+@unsafe def run_loop(closed: Bool, +window: U32, +arena: U32, +gfx: U32, shader: U32, gpu_buffer: U32, +world: U32, snapshot: U32, +positions: U32, +velocities: U32, +colors: U32, +instances: U32, ecs_count: U32, draw_count: U32) -> IO(Unit):
   match closed:
     case True{}:
       IO.pure(Unit, Unit{})
