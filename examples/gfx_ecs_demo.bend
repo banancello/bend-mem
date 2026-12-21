@@ -14,7 +14,7 @@ def component_velocity() -> U32:
 def component_color() -> U32:
   2
 
-@unsafe def finish_seed(done: Bool, +i: U32, count: U32, +world: U32, buffer_offset: U32, +positions: U32, +velocities: U32, +colors: U32, +instances: U32) -> IO(Unit):
+@unsafe def finish_seed(done: Bool, +i: U32,  +count: U32, +world: U32, +buffer_offset: U32, +positions: U32, +velocities: U32, +colors: U32, +instances: U32) -> IO(Unit):
   match done:
     case True{}:
       IO.pure(Unit, Unit{})
@@ -22,7 +22,7 @@ def component_color() -> U32:
       do IO<Unit>:
         entity: U32 <- IO.try(U32, Ecs.spawn(world))
         slot_pos: U32 <- IO.try(U32, Ecs.attach(world, entity, component_position()))
-        slot_vel: U32 <- IO.try(U32, Ecs.attach(world, entity, component_velocity()))
+        +slot_vel: U32 <- IO.try(U32, Ecs.attach(world, entity, component_velocity()))
         slot_color: U32 <- IO.try(U32, Ecs.attach(world, entity, component_color()))
         +buffer_slot: U32 = U32.add(buffer_offset, slot_pos)
         Unit <- IO.try(Unit, Buffer.write_vec3_component(positions, buffer_slot, 0, 0.0))
@@ -38,7 +38,7 @@ def component_color() -> U32:
         Unit <- IO.try(Unit, Buffer.write_mat4_component(instances, buffer_slot, 3, 0.65))
         finish_seed(U32.is_eq(U32.add(i, 1), count), U32.add(i, 1), count, world, buffer_offset, positions, velocities, colors, instances)
 
-@unsafe def update_instances(done: Bool, +cursor: U32, count: U32, buffer_offset: U32, +world: U32, +positions: U32, +velocities: U32, +colors: U32, +instances: U32) -> IO(Unit):
+@unsafe def update_instances(done: Bool, +cursor: U32, +count: U32, +buffer_offset: U32, +world: U32, +positions: U32, +velocities: U32, +colors: U32, +instances: U32) -> IO(Unit):
   match done:
     case True{}:
       IO.pure(Unit, Unit{})
@@ -83,7 +83,7 @@ def handle_key_event(is_key_down: Bool, is_restore_key: Bool, +world0: U32, +wor
     case False{}:
       IO.pure(Unit, Unit{})
 
-@unsafe def scan_events(done: Bool, +index: U32, total: U32, +window: U32, +world0: U32, +world1: U32, +world2: U32, +world3: U32, +world4: U32, snapshot0: U32, snapshot1: U32, snapshot2: U32, snapshot3: U32, snapshot4: U32) -> IO(Unit):
+@unsafe def scan_events(done: Bool, +index: U32,  +total: U32, +window: U32, +world0: U32, +world1: U32, +world2: U32, +world3: U32, +world4: U32, snapshot0: U32, snapshot1: U32, snapshot2: U32, snapshot3: U32, snapshot4: U32) -> IO(Unit):
   match done:
     case True{}:
       IO.pure(Unit, Unit{})
@@ -96,7 +96,7 @@ def handle_key_event(is_key_down: Bool, is_restore_key: Bool, +world0: U32, +wor
         Unit <- handle_key_event(is_key_down, is_restore_key, world0, world1, world2, world3, world4, snapshot0, snapshot1, snapshot2, snapshot3, snapshot4)
         scan_events(U32.is_eq(U32.add(index, 1), total), U32.add(index, 1), total, window, world0, world1, world2, world3, world4, snapshot0, snapshot1, snapshot2, snapshot3, snapshot4)
 
-@unsafe def run_loop(closed: Bool, +window: U32, +arena: U32, +gfx: U32, shader: U32, gpu_buffer: U32, +world0: U32, +world1: U32, +world2: U32, +world3: U32, +world4: U32, snapshot0: U32, snapshot1: U32, snapshot2: U32, snapshot3: U32, snapshot4: U32, +positions: U32, +velocities: U32, +colors: U32, +instances: U32, ecs_count: U32, draw_count: U32) -> IO(Unit):
+@unsafe def run_loop(closed: Bool, +window: U32, +arena: U32, +gfx: U32,  +shader: U32, +gpu_buffer: U32, +world0: U32, +world1: U32, +world2: U32, +world3: U32, +world4: U32,  +snapshot0: U32, +snapshot1: U32, +snapshot2: U32, +snapshot3: U32, +snapshot4: U32, +positions: U32, +velocities: U32, +colors: U32, +instances: U32, +ecs_count: U32, +draw_count: U32) -> IO(Unit):
   match closed:
     case True{}:
       IO.pure(Unit, Unit{})
