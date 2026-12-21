@@ -45,43 +45,43 @@ int io_glfw_shutdown(uint32_t h){IoWindow*w=io_window(h);if(!w)return EINVAL;glf
 static int io_glfw_event_read(uint32_t h,uint32_t index,IoEvent*ev){IoWindow*w=io_window(h);if(!w||!ev)return EINVAL;return io_bus_read(&w->bus,index,ev);}
 static Term io_glfw_result(Env e,IoWork*w,Term value,int code){w->code=code;w->text=NULL;return io_res(e,w,value);}
 Term io_init_run(Env e,Term*f,IoWork*w){uint32_t h=0;int c=io_glfw_init((uint32_t)f[0],(uint32_t)f[1],(uint32_t)f[2],&h);return io_glfw_result(e,w,(Term)h,c);}
-static void __attribute__((constructor)) io_init_use(void){io_eff(CID(init),io_init_run);}
+static void __attribute__((constructor)) io_init_use(void){io_eff(CID(src_io_init),io_init_run);}
 
 Term io_poll_run(Env e,Term*f,IoWork*w){uint32_t n=0;int c=io_glfw_poll((uint32_t)f[0],(uint32_t)f[1],&n);return io_glfw_result(e,w,(Term)n,c);}
-static void __attribute__((constructor)) io_poll_use(void){io_eff(CID(poll),io_poll_run);}
+static void __attribute__((constructor)) io_poll_use(void){io_eff(CID(src_io_poll),io_poll_run);}
 
 Term io_should_close_run(Env e,Term*f,IoWork*w){int c=io_glfw_should_close((uint32_t)f[0]);return io_glfw_result(e,w,(Term)(c!=0),0);}
-static void __attribute__((constructor)) io_should_close_use(void){io_eff(CID(should_close),io_should_close_run);}
+static void __attribute__((constructor)) io_should_close_use(void){io_eff(CID(src_io_should_close),io_should_close_run);}
 
 Term io_delta_time_run(Env e,Term*f,IoWork*w){float v=io_glfw_delta_time((uint32_t)f[0]);uint32_t bits=0;memcpy(&bits,&v,sizeof(bits));return io_glfw_result(e,w,(Term)bits,0);}
-static void __attribute__((constructor)) io_delta_time_use(void){io_eff(CID(delta_time),io_delta_time_run);}
+static void __attribute__((constructor)) io_delta_time_use(void){io_eff(CID(src_io_delta_time),io_delta_time_run);}
 
 Term io_shutdown_run(Env e,Term*f,IoWork*w){int c=io_glfw_shutdown((uint32_t)f[0]);return io_glfw_result(e,w,term_pak(CID(Unit),0),c);}
-static void __attribute__((constructor)) io_shutdown_use(void){io_eff(CID(shutdown),io_shutdown_run);}
+static void __attribute__((constructor)) io_shutdown_use(void){io_eff(CID(src_io_shutdown),io_shutdown_run);}
 
 Term io_event_type_run(Env e,Term*f,IoWork*w){IoEvent v;int c=io_glfw_event_read((uint32_t)f[0],(uint32_t)f[1],&v);return io_glfw_result(e,w,c?0:(Term)(uint32_t)v.type,c);}
-static void __attribute__((constructor)) io_event_type_use(void){io_eff(CID(event_type),io_event_type_run);}
+static void __attribute__((constructor)) io_event_type_use(void){io_eff(CID(src_io_event_type),io_event_type_run);}
 
 Term io_event_key_run(Env e,Term*f,IoWork*w){IoEvent v;int c=io_glfw_event_read((uint32_t)f[0],(uint32_t)f[1],&v);return io_glfw_result(e,w,c?0:(Term)(uint32_t)v.key,c);}
-static void __attribute__((constructor)) io_event_key_use(void){io_eff(CID(event_key),io_event_key_run);}
+static void __attribute__((constructor)) io_event_key_use(void){io_eff(CID(src_io_event_key),io_event_key_run);}
 
 Term io_event_button_run(Env e,Term*f,IoWork*w){IoEvent v;int c=io_glfw_event_read((uint32_t)f[0],(uint32_t)f[1],&v);return io_glfw_result(e,w,c?0:(Term)(uint32_t)v.button,c);}
-static void __attribute__((constructor)) io_event_button_use(void){io_eff(CID(event_button),io_event_button_run);}
+static void __attribute__((constructor)) io_event_button_use(void){io_eff(CID(src_io_event_button),io_event_button_run);}
 
 Term io_event_action_run(Env e,Term*f,IoWork*w){IoEvent v;int c=io_glfw_event_read((uint32_t)f[0],(uint32_t)f[1],&v);return io_glfw_result(e,w,c?0:(Term)(uint32_t)v.action,c);}
-static void __attribute__((constructor)) io_event_action_use(void){io_eff(CID(event_action),io_event_action_run);}
+static void __attribute__((constructor)) io_event_action_use(void){io_eff(CID(src_io_event_action),io_event_action_run);}
 
 Term io_event_width_run(Env e,Term*f,IoWork*w){IoEvent v;int c=io_glfw_event_read((uint32_t)f[0],(uint32_t)f[1],&v);return io_glfw_result(e,w,c?0:(Term)(uint32_t)v.width,c);}
-static void __attribute__((constructor)) io_event_width_use(void){io_eff(CID(event_width),io_event_width_run);}
+static void __attribute__((constructor)) io_event_width_use(void){io_eff(CID(src_io_event_width),io_event_width_run);}
 
 Term io_event_height_run(Env e,Term*f,IoWork*w){IoEvent v;int c=io_glfw_event_read((uint32_t)f[0],(uint32_t)f[1],&v);return io_glfw_result(e,w,c?0:(Term)(uint32_t)v.height,c);}
-static void __attribute__((constructor)) io_event_height_use(void){io_eff(CID(event_height),io_event_height_run);}
+static void __attribute__((constructor)) io_event_height_use(void){io_eff(CID(src_io_event_height),io_event_height_run);}
 
 Term io_event_x_run(Env e,Term*f,IoWork*w){IoEvent v;uint32_t bits=0;int c=io_glfw_event_read((uint32_t)f[0],(uint32_t)f[1],&v);if(!c)memcpy(&bits,&v.x,sizeof(bits));return io_glfw_result(e,w,(Term)bits,c);}
-static void __attribute__((constructor)) io_event_x_use(void){io_eff(CID(event_x),io_event_x_run);}
+static void __attribute__((constructor)) io_event_x_use(void){io_eff(CID(src_io_event_x),io_event_x_run);}
 
 Term io_event_y_run(Env e,Term*f,IoWork*w){IoEvent v;uint32_t bits=0;int c=io_glfw_event_read((uint32_t)f[0],(uint32_t)f[1],&v);if(!c)memcpy(&bits,&v.y,sizeof(bits));return io_glfw_result(e,w,(Term)bits,c);}
-static void __attribute__((constructor)) io_event_y_use(void){io_eff(CID(event_y),io_event_y_run);}
+static void __attribute__((constructor)) io_event_y_use(void){io_eff(CID(src_io_event_y),io_event_y_run);}
 
 int io_glfw_get_window(uint32_t handle, GLFWwindow **out_window)
 {
