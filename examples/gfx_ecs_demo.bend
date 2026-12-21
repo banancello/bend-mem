@@ -96,6 +96,7 @@ def run_loop(closed: Bool, +window: U32, +arena: U32, +gfx: U32, shader: U32, gp
       IO.pure(Unit, Unit{})
     case False{}:
       do IO<Unit>:
+        Unit <- IO.try(Unit, Arena.reset(arena))
         event_count: U32 <- IO.try(U32, Io.poll(window, arena))
         should_close: U32 <- IO.try(U32, Io.should_close(window))
         Unit <- update_instances(U32.is_eq(count, 0), 0, count, world, positions, velocities, colors, instances)
@@ -116,7 +117,8 @@ def main() -> IO(Unit):
     Unit <- finish_seed(U32.is_eq(count, 0), 0, count, world, positions, velocities, colors, instances)
     snapshot: U32 <- IO.try(U32, Ecs.world_snapshot(world))
     +transient: U32 <- IO.try(U32, Ecs.spawn(world))
-    Unit <- IO.try(Unit, Ecs.attach(world, transient, 3))
+    transient_slot: U32 <- IO.try(U32, Ecs.attach(world, transient, 3))
+    IO.print("snapshot taken; transient entity slot=" ++ U32.show(transient_slot))
     +window: U32 <- IO.try(U32, Io.init(1280, 720, 0))
     +arena: U32 <- IO.try(U32, Arena.create(1048576))
     +gfx: U32 <- IO.try(U32, Gfx.init(window))
