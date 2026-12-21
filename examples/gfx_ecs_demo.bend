@@ -83,7 +83,7 @@ def handle_key_event(is_key_down: Bool, is_restore_key: Bool, +world0: U32, +wor
     case False{}:
       IO.pure(Unit, Unit{})
 
-@unsafe def scan_events(done: Bool, +index: U32,  +total: U32, +window: U32, +world0: U32, +world1: U32, +world2: U32, +world3: U32, +world4: U32, snapshot0: U32, snapshot1: U32, snapshot2: U32, snapshot3: U32, snapshot4: U32) -> IO(Unit):
+@unsafe def scan_events(done: Bool, +index: U32,  + +total: U32, +window: U32, +world0: U32, +world1: U32, +world2: U32, +world3: U32, +world4: U32,  +snapshot0: U32, +snapshot1: U32, +snapshot2: U32, +snapshot3: U32, +snapshot4: U32) -> IO(Unit):
   match done:
     case True{}:
       IO.pure(Unit, Unit{})
@@ -134,11 +134,11 @@ def main() -> IO(Unit):
     Unit <- finish_seed(U32.is_eq(ecs_count, 0), 0, ecs_count, world2, 4096, positions, velocities, colors, instances)
     Unit <- finish_seed(U32.is_eq(ecs_count, 0), 0, ecs_count, world3, 6144, positions, velocities, colors, instances)
     Unit <- finish_seed(U32.is_eq(ecs_count, 0), 0, ecs_count, world4, 8192, positions, velocities, colors, instances)
-    snapshot0: U32 <- IO.try(U32, Ecs.world_snapshot(world0))
-    snapshot1: U32 <- IO.try(U32, Ecs.world_snapshot(world1))
-    snapshot2: U32 <- IO.try(U32, Ecs.world_snapshot(world2))
-    snapshot3: U32 <- IO.try(U32, Ecs.world_snapshot(world3))
-    snapshot4: U32 <- IO.try(U32, Ecs.world_snapshot(world4))
+    +snapshot0: U32 <- IO.try(U32, Ecs.world_snapshot(world0))
+    +snapshot1: U32 <- IO.try(U32, Ecs.world_snapshot(world1))
+    +snapshot2: U32 <- IO.try(U32, Ecs.world_snapshot(world2))
+    +snapshot3: U32 <- IO.try(U32, Ecs.world_snapshot(world3))
+    +snapshot4: U32 <- IO.try(U32, Ecs.world_snapshot(world4))
     +transient0: U32 <- IO.try(U32, Ecs.spawn(world0))
     +transient1: U32 <- IO.try(U32, Ecs.spawn(world1))
     +transient2: U32 <- IO.try(U32, Ecs.spawn(world2))
