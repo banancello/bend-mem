@@ -1,17 +1,17 @@
 import Base
 import ../src/ecs.bend as Ecs
 
-def expect_failure_u32(result: Result<&1, &1, U32 & String, U32>) -> IO(Unit):
+def expect_failure_u32(result: Result<&1, &1, U32 & String, U32>, expected: U32) -> IO(Unit):
   match result:
     case Fail{error}:
-      IO.pure(Unit, Unit{})
+      check_equal(error, expected)
     case Done{value}:
       IO.die(Unit, 1, "expected ECS operation to fail")
 
-def expect_failure_unit(result: Result<&1, &1, U32 & String, Unit>) -> IO(Unit):
+def expect_failure_unit(result: Result<&1, &1, U32 & String, Unit>, expected: U32) -> IO(Unit):
   match result:
     case Fail{error}:
-      IO.pure(Unit, Unit{})
+      check_equal(error, expected)
     case Done{value}:
       IO.die(Unit, 1, "expected ECS operation to fail")
 
@@ -88,11 +88,11 @@ def main() -> IO(Unit):
     high_present : U32 <- IO.try(U32, Ecs.has(world, first, 63))
     Unit <- check_equal(high_present, 1)
     bad_attach : Result<&1, &1, U32 & String, U32> <- Ecs.attach(world, first, 64)
-    Unit <- expect_failure_u32(bad_attach)
+    Unit <- expect_failure_u32(bad_attach, 22)
     bad_detach : Result<&1, &1, U32 & String, Unit> <- Ecs.detach(world, first, 64)
-    Unit <- expect_failure_unit(bad_detach)
+    Unit <- expect_failure_unit(bad_detach, 22)
     bad_has : Result<&1, &1, U32 & String, U32> <- Ecs.has(world, first, 64)
-    Unit <- expect_failure_u32(bad_has)
+    Unit <- expect_failure_u32(bad_has, 22)
 
     Unit <- attach_check(world, first, 32)
     Unit <- attach_check(world, second, 32)
@@ -117,23 +117,23 @@ def main() -> IO(Unit):
     pending_slot : U32 <- IO.try(U32, Ecs.slot(world, pending_spawn))
     Unit <- check_not_equal(pending_slot, first_slot)
     double_despawn : Result<&1, &1, U32 & String, Unit> <- Ecs.despawn(world, first)
-    Unit <- expect_failure_unit(double_despawn)
+    Unit <- expect_failure_unit(double_despawn, 22)
     Unit <- IO.try(Unit, Ecs.flush_world(world))
     stale_slot : Result<&1, &1, U32 & String, U32> <- Ecs.slot(world, first)
-    Unit <- expect_failure_u32(stale_slot)
+    Unit <- expect_failure_u32(stale_slot, 22)
     stale_attach : Result<&1, &1, U32 & String, U32> <- Ecs.attach(world, first, 1)
-    Unit <- expect_failure_u32(stale_attach)
+    Unit <- expect_failure_u32(stale_attach, 22)
     stale_alive : Result<&1, &1, U32 & String, U32> <- Ecs.is_alive(world, first)
-    Unit <- expect_failure_u32(stale_alive)
+    Unit <- expect_failure_u32(stale_alive, 22)
     +replacement : U32 <- IO.try(U32, Ecs.spawn(world))
     replacement_slot : U32 <- IO.try(U32, Ecs.slot(world, replacement))
     Unit <- check_equal(replacement_slot, first_slot)
     Unit <- check_not_equal(replacement, first)
 
     bad_world : Result<&1, &1, U32 & String, U32> <- Ecs.spawn(0)
-    Unit <- expect_failure_u32(bad_world)
+    Unit <- expect_failure_u32(bad_world, 22)
     bad_entity : Result<&1, &1, U32 & String, U32> <- Ecs.is_alive(world, 0)
-    Unit <- expect_failure_u32(bad_entity)
+    Unit <- expect_failure_u32(bad_entity, 22)
     +pending_entity : U32 <- IO.try(U32, Ecs.spawn(world))
     Unit <- IO.try(Unit, Ecs.despawn(world, pending_entity))
     +snapshot : U32 <- IO.try(U32, Ecs.world_snapshot(world))
@@ -152,23 +152,23 @@ def main() -> IO(Unit):
     Unit <- check_equal(restored_second_alive, 1)
     restored_pending_alive : U32 <- IO.try(U32, Ecs.is_alive(world, pending_entity))
     Unit <- check_equal(restored_pending_alive, 0)
-    post_snapshot_alive : U32 <- IO.try(U32, Ecs.is_alive(world, post_snapshot))
-    Unit <- check_equal(post_snapshot_alive, 0)
+    post_snapshot_alive : Result<&1, &1, U32 & String, U32> <- Ecs.is_alive(world, post_snapshot)
+    Unit <- expect_failure_u32(post_snapshot_alive, 22)
     post_snapshot_slot : Result<&1, &1, U32 & String, U32> <- Ecs.slot(world, post_snapshot)
-    Unit <- expect_failure_u32(post_snapshot_slot)
+    Unit <- expect_failure_u32(post_snapshot_slot, 22)
     post_snapshot_attach : Result<&1, &1, U32 & String, U32> <- Ecs.attach(world, post_snapshot, 3)
-    Unit <- expect_failure_u32(post_snapshot_attach)
+    Unit <- expect_failure_u32(post_snapshot_attach, 22)
     Unit <- IO.try(Unit, Ecs.world_restore(world, snapshot))
     restored_query : U32 <- IO.try(U32, Ecs.query_next(world, 0, 0, 0, 0, 0))
     Unit <- check_equal(restored_query, first_slot)
     +other_world : U32 <- IO.try(U32, Ecs.create_world())
     wrong_world_restore : Result<&1, &1, U32 & String, Unit> <- Ecs.world_restore(other_world, snapshot)
-    Unit <- expect_failure_unit(wrong_world_restore)
+    Unit <- expect_failure_unit(wrong_world_restore, 22)
     bad_snapshot : Result<&1, &1, U32 & String, Unit> <- Ecs.world_restore(world, 0)
-    Unit <- expect_failure_unit(bad_snapshot)
+    Unit <- expect_failure_unit(bad_snapshot, 22)
     Unit <- IO.try(Unit, Ecs.snapshot_destroy(snapshot))
     double_snapshot_destroy : Result<&1, &1, U32 & String, Unit> <- Ecs.snapshot_destroy(snapshot)
-    Unit <- expect_failure_unit(double_snapshot_destroy)
+    Unit <- expect_failure_unit(double_snapshot_destroy, 22)
     +other_snapshot : U32 <- IO.try(U32, Ecs.world_snapshot(other_world))
     Unit <- IO.try(Unit, Ecs.destroy_world(other_world))
     +recreated_world : U32 <- IO.try(U32, Ecs.create_world())
@@ -193,15 +193,15 @@ def main() -> IO(Unit):
     +snap14 : U32 <- IO.try(U32, Ecs.world_snapshot(world))
     +snap15 : U32 <- IO.try(U32, Ecs.world_snapshot(world))
     snapshot_overflow : Result<&1, &1, U32 & String, U32> <- Ecs.world_snapshot(world)
-    Unit <- expect_failure_u32(snapshot_overflow)
+    Unit <- expect_failure_u32(snapshot_overflow, 28)
     Unit <- IO.try(Unit, Ecs.destroy_world(world))
     double_destroy : Result<&1, &1, U32 & String, Unit> <- Ecs.destroy_world(world)
-    Unit <- expect_failure_unit(double_destroy)
+    Unit <- expect_failure_unit(double_destroy, 22)
 
     +capacity_world : U32 <- IO.try(U32, Ecs.create_world())
     Unit <- spawn_many_step(capacity_world, 2048, False{})
     entity_overflow : Result<&1, &1, U32 & String, U32> <- Ecs.spawn(capacity_world)
-    Unit <- expect_failure_u32(entity_overflow)
+    Unit <- expect_failure_u32(entity_overflow, 28)
     Unit <- IO.try(Unit, Ecs.destroy_world(capacity_world))
 
     +w0 : U32 <- IO.try(U32, Ecs.create_world())
@@ -221,7 +221,7 @@ def main() -> IO(Unit):
     +w14 : U32 <- IO.try(U32, Ecs.create_world())
     +w15 : U32 <- IO.try(U32, Ecs.create_world())
     world_overflow : Result<&1, &1, U32 & String, U32> <- Ecs.create_world()
-    Unit <- expect_failure_u32(world_overflow)
+    Unit <- expect_failure_u32(world_overflow, 28)
     Unit <- IO.try(Unit, Ecs.destroy_world(w0))
     +reused_world : U32 <- IO.try(U32, Ecs.create_world())
     Unit <- check_not_equal(reused_world, w0)
