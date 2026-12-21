@@ -14,6 +14,14 @@
 #define NS 64u
 #define NB 128u
 #define MASK 255u
+static const char *f32_to_cstr(float value)
+{
+    static char buffers[4][32];
+    static unsigned int next_buffer;
+    char *buffer = buffers[next_buffer++ % 4u];
+    (void)snprintf(buffer, 32u, "%.9g", (double)value);
+    return buffer;
+}
 typedef struct { GLFWwindow *window; uint32_t gen; int active; } G;
 typedef struct { GLuint id; uint32_t owner,gen; int active; } S;
 typedef struct { GLuint vao,vbo; const void *ptr; size_t size; uint32_t stride,owner,gen; int active; } B;
