@@ -142,13 +142,13 @@ def run_loop(closed: Bool, +window: U32, +arena: U32, +gfx: U32, shader: U32, gp
 
 def main() -> IO(Unit):
   do IO<Unit>:
-    ecs_count: U32 = 2048
-    draw_count: U32 = 10240
+    ecs_count: U32 = 2047
+    draw_count: U32 = 10235
     +world: U32 <- IO.try(U32, Ecs.create_world())
     +positions: U32 <- IO.try(U32, Buffer.create(Buffer.BufferVec3{}, 2048))
     +velocities: U32 <- IO.try(U32, Buffer.create(Buffer.BufferVec3{}, 50000))
     +colors: U32 <- IO.try(U32, Buffer.create(Buffer.BufferF32{}, 2048))
-    +instances: U32 <- IO.try(U32, Buffer.create(Buffer.BufferMat4{}, 10240))
+    +instances: U32 <- IO.try(U32, Buffer.create(Buffer.BufferMat4{}, 10235))
     Unit <- finish_seed(U32.is_eq(ecs_count, 0), 0, ecs_count, world, positions, velocities, colors, instances)
     snapshot: U32 <- IO.try(U32, Ecs.world_snapshot(world))
     +transient: U32 <- IO.try(U32, Ecs.spawn(world))
@@ -159,7 +159,7 @@ def main() -> IO(Unit):
     +gfx: U32 <- IO.try(U32, Gfx.init(window))
     shader: U32 <- IO.try(U32, Gfx.create_shader(gfx, "examples/gfx_ecs.vert", "examples/gfx_ecs.frag"))
     gpu_buffer: U32 <- IO.try(U32, Gfx.bind_instance_buffer(gfx, instances, 64))
-    IO.print("bend-mem ECS instancing demo: 2048 ECS entities / 10240 GPU instances; press R to restore ECS snapshot")
+    IO.print("bend-mem ECS instancing demo: 2047 ECS entities / 10235 GPU instances; press R to restore ECS snapshot")
     Unit <- run_loop(False{}, window, arena, gfx, shader, gpu_buffer, world, snapshot, positions, velocities, colors, instances, ecs_count, draw_count)
     Unit <- IO.try(Unit, Gfx.shutdown(gfx))
     Unit <- IO.try(Unit, Io.shutdown(window))
