@@ -10,6 +10,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef io_res
+typedef uintptr_t Term;
+typedef void *Env;
+typedef struct IoWork{int code;const char*text;}IoWork;
+extern char *io_cstr(Env, Term, uint64_t *);
+#endif
 #define NG 16u
 #define NS 64u
 #define NB 128u
@@ -40,8 +46,6 @@ int gfx_draw_instanced(uint32_t h,uint32_t sh,uint32_t bh,uint32_t count){G*x=lo
 int gfx_end_frame(uint32_t h){G*x=lookup(h);if(!x)return EINVAL;glfwMakeContextCurrent(x->window);glfwSwapBuffers(x->window);return 0;}
 int gfx_shutdown(uint32_t h){G*x=lookup(h);if(!x)return EINVAL;glfwMakeContextCurrent(x->window);for(uint32_t i=0;i<NS;i++)if(ss[i].active&&ss[i].owner==h){glDeleteProgram(ss[i].id);ss[i].active=0;if(ss[i].gen<UINT32_MAX)ss[i].gen++;}for(uint32_t i=0;i<NB;i++)if(bs[i].active&&bs[i].owner==h){glDeleteBuffers(1,&bs[i].vbo);glDeleteVertexArrays(1,&bs[i].vao);bs[i].active=0;if(bs[i].gen<UINT32_MAX)bs[i].gen++;}x->active=0;x->window=NULL;if(x->gen<UINT32_MAX)x->gen++;return 0;}
 #ifndef io_res
-#pragma clang diagnostic ignored "-Wextra-tokens"
-typedef uintptr_t Term; typedef void *Env; typedef struct IoWork{int code;const char*text;}IoWork;
 extern Term io_res(Env,IoWork*,Term);extern void io_eff(uint32_t,Term(*)(Env,Term*,IoWork*));
 #endif
 #ifndef CID
