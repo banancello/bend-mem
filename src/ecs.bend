@@ -32,3 +32,12 @@ def has(world: U32, entity: U32, comp_id: U32) -> IO(Result<&1, &1, U32 & String
 
 def query_next(world: U32, start_slot: U32, req_lo: U32, req_hi: U32, exc_lo: U32, exc_hi: U32) -> IO(Result<&1, &1, U32 & String, U32>):
   import "./ecs.c"
+
+def world_snapshot(world: U32) -> IO(Result<&1, &1, U32 & String, U32>):
+  import "./ecs.c"
+
+def world_restore(world: U32, snapshot_handle: U32) -> IO(Result<&1, &1, U32 & String, Unit>):
+  import "./ecs.c"
+
+def snapshot_destroy(snapshot_handle: U32) -> IO(Result<&1, &1, U32 & String, Unit>):
+  import "./ecs.c"
