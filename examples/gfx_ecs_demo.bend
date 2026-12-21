@@ -44,7 +44,7 @@ def component_color() -> U32:
       IO.pure(Unit, Unit{})
     case False{}:
       do IO<Unit>:
-        slot: U32 <- IO.try(U32, Ecs.query_next(world, cursor, 7, 0, 0, 0))
+        +slot: U32 <- IO.try(U32, Ecs.query_next(world, cursor, 7, 0, 0, 0))
         +buffer_slot: U32 = U32.add(buffer_offset, slot)
         px: F32 <- IO.try(F32, Buffer.read_vec3_component(positions, buffer_slot, 0))
         py: F32 <- IO.try(F32, Buffer.read_vec3_component(positions, buffer_slot, 1))
@@ -103,8 +103,8 @@ def handle_key_event(is_key_down: Bool, is_restore_key: Bool, +world0: U32, +wor
     case False{}:
       do IO<Unit>:
         Unit <- IO.try(Unit, Arena.reset(arena))
-        event_count: U32 <- IO.try(U32, Io.poll(window, arena))
-        should_close: U32 <- IO.try(U32, Io.should_close(window))
+        +event_count: U32 <- IO.try(U32, Io.poll(window, arena))
+        +should_close: U32 <- IO.try(U32, Io.should_close(window))
         Unit <- update_instances(U32.is_eq(ecs_count, 0), 0, ecs_count, 0, world0, positions, velocities, colors, instances)
         Unit <- update_instances(U32.is_eq(ecs_count, 0), 0, ecs_count, 2048, world1, positions, velocities, colors, instances)
         Unit <- update_instances(U32.is_eq(ecs_count, 0), 0, ecs_count, 4096, world2, positions, velocities, colors, instances)
