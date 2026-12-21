@@ -1,13 +1,13 @@
 # bend-mem
 
-> Arena and fixed-size pool allocators, typed buffers, and ECS core for Bend 2; v1.1.
+> Arena and fixed-size pool allocators, typed buffers, and ECS core for Bend 2; v1.2.0 (main @ 2a2876a).
 
 ## Compiler
 
 CI pins and checks **Bend 2.0.41**. The proof gate uses the standard Bend checker:
 `test "$(bend version)" = "bend 2.0.41"`.
 
-The project uses Bend 2 law/proof syntax: `law` declarations in `LAWS.bend`, paired proof definitions in `PROOF.bend`, and the CLI proof gate `bend PROOF.bend`. The Makefile defaults to `CC=clang`; local Linux builds use Clang.
+The project uses Bend 2 law/proof syntax: `law` declarations in `LAWS.bend`, paired proof definitions in `PROOF.bend`, and the CLI proof gate `bend PROOF.bend`. The Makefile defaults to `CC=clang`; local Linux builds use Clang with `-D_GNU_SOURCE` restored for `gfx_ecs_demo`.
 
 ## Architecture
 
@@ -15,11 +15,11 @@ The project uses Bend 2 law/proof syntax: `law` declarations in `LAWS.bend`, pai
 - `src/*.c`: C FFI implementations for arena, pool, typed buffers, and memory.
 - `src/ecs.bend`: Bend-facing ECS API declarations.
 - `src/ecs.c`: ECS world/entity metadata, generation-checked handles, component masks, lifecycle, and slot queries.
-- `native/mem_sys.h`, `native/mem_sys.c`: raw OS memory allocation, zeroing, and release.
-- `native/mem_handle.h`, `native/mem_handle.c`: opaque 64-bit handles and checked memory operations.
+- `native/`: raw OS memory allocation (`mem_sys.*`), opaque 64-bit handles (`mem_handle.*`), and buffer copy hooks.
 - `tests/`: Bend and native C unit/integration tests, including `tests/test_ecs.bend`.
 - `examples/ecs_turn_based.bend`: ECS turn/update example using typed buffers and an arena.
 - `examples/particles_bench.bend`: SoA allocation benchmark.
+- `examples/gfx_ecs_demo`: OpenGL ECS PoC seeded with 10,235 renderable entities / GPU instances and 5 rewind markers (`R` logs restoration of all 5 world snapshots).
 
 ## ECS API and limits
 
@@ -39,7 +39,7 @@ Limits and semantics:
 - `flush_world` finalizes pending-retired entities and advances their generation before slot reuse. At maximum generation, a slot becomes a permanent tombstone and is not reused.
 - `query_next` returns the next matching entity slot or `UINT32_MAX` if no match exists; required/excluded masks are passed as low/high U32 words.
 
-Component payloads are not stored in the ECS metadata: use typed `Buffer` storage indexed by entity slot. Use an `Arena` for temporary per-tick allocations.
+Component payloads are not stored in the ECS metadata: use typed `Buffer` storage indexed by entity slot. Use an `Arena` for temporary per-tick allocations and buffer copy hooks across `native/`, `src/`, and `examples/`.
 
 ## Pure math contracts and verification limits
 
@@ -65,10 +65,17 @@ Windows uses `VirtualAlloc`/`VirtualFree`; POSIX uses `mmap`/`munmap`. The handl
 - `build.bat`: native tests and Bend tests/proofs via WSL.
 - `build.bat bench`: benchmark via WSL.
 
+## Game / PoC workflow
+
+- Per-tick scratch: checkpoint an `Arena`, allocate temporary tick data, restore checkpoint to reclaim.
+- Rewind/debug PoC: use `gfx_ecs_demo` as a baseline; next candidate prototypes are a 2D grid with visible rewind deltas or a minimal 3D camera/cube test.
+
 ## Known limitations
 
 - Thread safety is not provided.
 - Multi-size pools are not implemented.
+- Snapshot/rewind restoration in `gfx_ecs_demo` is currently verified without crashes, not via pixel-by-pixel GPU buffer diffing.
+- `clang` emits a non-fatal `-Wmacro-redefined` warning for `_GNU_SOURCE`.
 - Formal proofs cover only the pure `math_mem` functions and stated laws; they do not prove ECS, C FFI, or operating-system behavior.
 - ECS behavior is checked by `tests/test_ecs.bend`, the `example-ecs` integration run, and CI.
 - Windows requires WSL for Bend 2; Bend itself is run in Linux CI.
