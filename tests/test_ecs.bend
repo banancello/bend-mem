@@ -138,7 +138,7 @@ def main() -> IO(Unit):
     Unit <- IO.try(Unit, Ecs.despawn(world, pending_entity))
     +snapshot : U32 <- IO.try(U32, Ecs.world_snapshot(world))
     +snapshot_slot : U32 <- IO.try(U32, Ecs.slot(world, replacement))
-    Unit <- IO.try(Unit, Ecs.attach(world, replacement, 12))
+    _attached_slot : U32 <- IO.try(U32, Ecs.attach(world, replacement, 12))
     +post_snapshot : U32 <- IO.try(U32, Ecs.spawn(world))
     Unit <- IO.try(Unit, Ecs.despawn(world, second))
     Unit <- IO.try(Unit, Ecs.flush_world(world))
