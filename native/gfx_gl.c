@@ -14,7 +14,7 @@
 #define NS 64u
 #define NB 128u
 #define MASK 255u
-static __attribute__((unused)) const char *f32_to_cstr(float value)
+static __attribute__((unused)) char *f32_to_cstr(float value)
 {
     static char buffers[4][32];
     static unsigned int next_buffer;
