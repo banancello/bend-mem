@@ -60,6 +60,7 @@ typedef struct EcsSnapshot {
     uint32_t world_generation;
     uint32_t generation;
     uint8_t active;
+    uint8_t retired;
     EcsEntitySlot entities[ECS_ENTITY_CAPACITY];
 } EcsSnapshot;
 
@@ -379,7 +380,7 @@ Term ecs_world_snapshot_run(Env e, Term* f, IoWork* w)
         return ecs_result(e, w, 0, code);
     for (uint32_t i = 0; i < ECS_MAX_SNAPSHOTS; ++i) {
         EcsSnapshot* snapshot = &ecs_snapshots[i];
-        if (!snapshot->active) {
+        if (!snapshot->active && !snapshot->retired) {
             if (snapshot->generation == 0)
                 snapshot->generation = 1;
             snapshot->magic = ECS_SNAPSHOT_MAGIC;
@@ -434,7 +435,7 @@ Term ecs_snapshot_destroy_run(Env e, Term* f, IoWork* w)
     snapshot->magic = 0;
     snapshot->version = 0;
     if (snapshot->generation == ECS_SNAPSHOT_GENERATION_MAX)
-        snapshot->generation = 0;
+        snapshot->retired = 1;
     else
         snapshot->generation += 1;
     return ecs_result(e, w, term_pak(CID(Unit), 0), 0);
