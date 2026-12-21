@@ -4,7 +4,7 @@ BEND ?= bend
 BEND_CFLAGS ?= -std=c11 -O2
 NATIVE_LIBS ?= -lpthread -lm
 
-.PHONY: all clean test bench example-ecs io-glfw gfx-gl
+.PHONY: all clean test bench example-ecs example-gfx io-glfw gfx-gl
 
 all: build/mem_sys.o build/mem_handle.o build/ecs.o
 
@@ -44,6 +44,13 @@ build/io_glfw_gfx.o: native/io_glfw.c native/io_bus.h native/io_glfw_bridge.h | 
 gfx-gl: build/gfx_gl.o build/io_glfw_gfx.o build/io_bus.o
 
 io-glfw: build/io_glfw.o build/io_bus.o
+
+build/gfx_ecs_demo: examples/gfx_ecs_demo.bend src/ecs.bend src/ecs.c src/buffer.bend src/buffer.c src/arena.bend src/arena.c src/io.bend src/gfx.bend native/gfx_gl.c native/io_glfw.c native/io_bus.c native/mem_handle.c native/mem_sys.c examples/gfx_ecs.vert examples/gfx_ecs.frag | build
+	$(BEND) examples/gfx_ecs_demo.bend -o build/gfx_ecs_demo.c
+	$(CC) $(BEND_CFLAGS) -I native build/gfx_ecs_demo.c src/ecs.c src/buffer.c src/arena.c native/gfx_gl.c native/io_glfw.c native/io_bus.c native/mem_handle.c native/mem_sys.c -lglfw -lGL -ldl -lpthread -lm -o $@
+
+example-gfx: build/gfx_ecs_demo
+	./build/gfx_ecs_demo
 
 test: all build/test_handle build/test_sys build/test_io_headless
 	test "$(shell $(BEND) version)" = "bend 2.0.41"
