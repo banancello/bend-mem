@@ -24,7 +24,7 @@ def component_color() -> U32:
         slot_pos: U32 <- IO.try(U32, Ecs.attach(world, entity, component_position()))
         slot_vel: U32 <- IO.try(U32, Ecs.attach(world, entity, component_velocity()))
         slot_color: U32 <- IO.try(U32, Ecs.attach(world, entity, component_color()))
-        buffer_slot: U32 = U32.add(buffer_offset, slot_pos)
+        +buffer_slot: U32 = U32.add(buffer_offset, slot_pos)
         Unit <- IO.try(Unit, Buffer.write_vec3_component(positions, buffer_slot, 0, 0.0))
         Unit <- IO.try(Unit, Buffer.write_vec3_component(positions, buffer_slot, 1, 0.0))
         Unit <- IO.try(Unit, Buffer.write_vec3_component(positions, buffer_slot, 2, 0.0))
@@ -45,7 +45,7 @@ def component_color() -> U32:
     case False{}:
       do IO<Unit>:
         slot: U32 <- IO.try(U32, Ecs.query_next(world, cursor, 7, 0, 0, 0))
-        buffer_slot: U32 = U32.add(buffer_offset, slot)
+        +buffer_slot: U32 = U32.add(buffer_offset, slot)
         px: F32 <- IO.try(F32, Buffer.read_vec3_component(positions, buffer_slot, 0))
         py: F32 <- IO.try(F32, Buffer.read_vec3_component(positions, buffer_slot, 1))
         pz: F32 <- IO.try(F32, Buffer.read_vec3_component(positions, buffer_slot, 2))
@@ -60,7 +60,7 @@ def component_color() -> U32:
         Unit <- IO.try(Unit, Buffer.write_mat4_component(instances, buffer_slot, 1, ny))
         Unit <- IO.try(Unit, Buffer.write_mat4_component(instances, buffer_slot, 2, pz))
         Unit <- IO.try(Unit, Buffer.write_mat4_component(instances, buffer_slot, 3, color))
-        next: U32 = U32.add(slot, 1)
+        +next: U32 = U32.add(slot, 1)
         update_instances(U32.is_eq(next, count), next, count, buffer_offset, world, positions, velocities, colors, instances)
 
 def handle_event(is_r: Bool, +world0: U32, +world1: U32, +world2: U32, +world3: U32, +world4: U32, snapshot0: U32, snapshot1: U32, snapshot2: U32, snapshot3: U32, snapshot4: U32) -> IO(Unit):
