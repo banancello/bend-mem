@@ -193,7 +193,6 @@ def main() -> IO(Unit):
     +snap15 : U32 <- IO.try(U32, Ecs.world_snapshot(world))
     snapshot_overflow : Result<&1, &1, U32 & String, U32> <- Ecs.world_snapshot(world)
     Unit <- expect_failure_u32(snapshot_overflow)
-    Unit <- IO.try(Unit, Ecs.destroy_world(other_world))
     Unit <- IO.try(Unit, Ecs.destroy_world(world))
     double_destroy : Result<&1, &1, U32 & String, Unit> <- Ecs.destroy_world(world)
     Unit <- expect_failure_unit(double_destroy)
