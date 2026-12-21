@@ -173,7 +173,7 @@ def main() -> IO(Unit):
     Unit <- IO.try(Unit, Ecs.destroy_world(other_world))
     +recreated_world : U32 <- IO.try(U32, Ecs.create_world())
     recreated_restore : Result<&1, &1, U32 & String, Unit> <- Ecs.world_restore(recreated_world, other_snapshot)
-    Unit <- expect_failure_unit(recreated_restore)
+    Unit <- expect_failure_unit(recreated_restore, 22)
     Unit <- IO.try(Unit, Ecs.snapshot_destroy(other_snapshot))
     Unit <- IO.try(Unit, Ecs.destroy_world(recreated_world))
     +snap0 : U32 <- IO.try(U32, Ecs.world_snapshot(world))
