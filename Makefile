@@ -38,13 +38,10 @@ build/io_bus.o: native/io_bus.c native/io_bus.h native/arena_bridge.h | build
 build/gfx_gl.o: native/gfx_gl.c native/gfx.h native/buffer_bridge.h native/io_glfw_bridge.h | build
 	$(CC) $(CFLAGS) -I native -c native/gfx_gl.c -o $@
 
-build/buffer.o: src/buffer.c native/buffer_bridge.h native/mem_handle.h | build
-	$(CC) $(CFLAGS) -I native -c src/buffer.c -o $@
-
 build/io_glfw_gfx.o: native/io_glfw.c native/io_bus.h native/io_glfw_bridge.h | build
 	$(CC) $(CFLAGS) -I native -c native/io_glfw.c -o $@
 
-gfx-gl: build/gfx_gl.o build/buffer.o build/io_glfw_gfx.o build/io_bus.o
+gfx-gl: build/gfx_gl.o build/io_glfw_gfx.o build/io_bus.o
 
 io-glfw: build/io_glfw.o build/io_bus.o
 
