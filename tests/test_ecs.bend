@@ -14,14 +14,14 @@ def check_equal(actual: U32, expected: U32) -> IO(Unit):
 def expect_failure_u32(result: Result<&1, &1, U32 & String, U32>, expected: U32) -> IO(Unit):
   match result:
     case Fail{error}:
-      check_equal(error, expected)
+      check_equal(Pair.fst(error), expected)
     case Done{value}:
       IO.die(Unit, 1, "expected ECS operation to fail")
 
 def expect_failure_unit(result: Result<&1, &1, U32 & String, Unit>, expected: U32) -> IO(Unit):
   match result:
     case Fail{error}:
-      check_equal(error, expected)
+      check_equal(Pair.fst(error), expected)
     case Done{value}:
       IO.die(Unit, 1, "expected ECS operation to fail")
 
