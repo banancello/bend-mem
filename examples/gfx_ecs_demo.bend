@@ -83,7 +83,7 @@ def handle_key_event(is_key_down: Bool, is_restore_key: Bool, +world0: U32, +wor
     case False{}:
       IO.pure(Unit, Unit{})
 
-@unsafe def scan_events(done: Bool, +index: U32,  +total: U32, +window: U32, +world0: U32, +world1: U32, +world2: U32, +world3: U32, +world4: U32, +snapshot0: U32, +snapshot1: U32, +snapshot2: U32, +snapshot3: U32, +snapshot4: U32) -> IO(Unit):
+@unsafe def scan_events(done: Bool, +index: U32, +total: U32, +window: U32, +world0: U32, +world1: U32, +world2: U32, +world3: U32, +world4: U32, +snapshot0: U32, +snapshot1: U32, +snapshot2: U32, +snapshot3: U32, +snapshot4: U32) -> IO(Unit):
   match done:
     case True{}:
       IO.pure(Unit, Unit{})
@@ -96,7 +96,7 @@ def handle_key_event(is_key_down: Bool, is_restore_key: Bool, +world0: U32, +wor
         Unit <- handle_key_event(is_key_down, is_restore_key, world0, world1, world2, world3, world4, snapshot0, snapshot1, snapshot2, snapshot3, snapshot4)
         scan_events(U32.is_eq(U32.add(index, 1), total), U32.add(index, 1), total, window, world0, world1, world2, world3, world4, snapshot0, snapshot1, snapshot2, snapshot3, snapshot4)
 
-@unsafe def run_loop(closed: Bool, +window: U32, +arena: U32, +gfx: U32, +shader: U32, +gpu_buffer: U32, +world0: U32, +world1: U32, +world2: U32, +world3: U32, +world4: U32,  +snapshot0: U32, +snapshot1: U32, +snapshot2: U32, +snapshot3: U32, +snapshot4: U32, +positions: U32, +velocities: U32, +colors: U32, +instances: U32, +ecs_count: U32, +draw_count: U32) -> IO(Unit):
+@unsafe def run_loop(closed: Bool, +window: U32, +arena: U32, +gfx: U32, +shader: U32, +gpu_buffer: U32, +world0: U32, +world1: U32, +world2: U32, +world3: U32, +world4: U32, +snapshot0: U32, +snapshot1: U32, +snapshot2: U32, +snapshot3: U32, +snapshot4: U32, +positions: U32, +velocities: U32, +colors: U32, +instances: U32, +ecs_count: U32, +draw_count: U32) -> IO(Unit):
   match closed:
     case True{}:
       IO.pure(Unit, Unit{})
