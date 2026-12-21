@@ -161,7 +161,7 @@ def main() -> IO(Unit):
     Unit <- IO.try(Unit, Ecs.world_restore(world, snapshot))
     restored_query : U32 <- IO.try(U32, Ecs.query_next(world, 0, 0, 0, 0, 0))
     Unit <- check_equal(restored_query, first_slot)
-    other_world : U32 <- IO.try(U32, Ecs.create_world())
+    +other_world : U32 <- IO.try(U32, Ecs.create_world())
     wrong_world_restore : Result<&1, &1, U32 & String, Unit> <- Ecs.world_restore(other_world, snapshot)
     Unit <- expect_failure_unit(wrong_world_restore)
     bad_snapshot : Result<&1, &1, U32 & String, Unit> <- Ecs.world_restore(world, 0)
