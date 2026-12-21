@@ -20,7 +20,7 @@ def component_color() -> U32:
       IO.pure(Unit, Unit{})
     case False{}:
       do IO<Unit>:
-        entity: U32 <- IO.try(U32, Ecs.spawn(world))
+        +entity: U32 <- IO.try(U32, Ecs.spawn(world))
         slot_pos: U32 <- IO.try(U32, Ecs.attach(world, entity, component_position()))
         +slot_vel: U32 <- IO.try(U32, Ecs.attach(world, entity, component_velocity()))
         slot_color: U32 <- IO.try(U32, Ecs.attach(world, entity, component_color()))
