@@ -1,0 +1,22 @@
+import Base
+
+def init(window_handle: U32) -> IO(Result<&1, &1, U32 & String, U32>):
+  import "../native/gfx_gl.c"
+
+def begin_frame(gfx_handle: U32, r: F32, g: F32, b: F32, a: F32) -> IO(Result<&1, &1, U32 & String, Unit>):
+  import "../native/gfx_gl.c"
+
+def create_shader(gfx_handle: U32, vs_path: String, fs_path: String) -> IO(Result<&1, &1, U32 & String, U32>):
+  import "../native/gfx_gl.c"
+
+def bind_instance_buffer(gfx_handle: U32, mem_buffer_handle: U32, stride_bytes: U32) -> IO(Result<&1, &1, U32 & String, U32>):
+  import "../native/gfx_gl.c"
+
+def draw_instanced(gfx_handle: U32, shader_handle: U32, gpu_buf_handle: U32, instance_count: U32) -> IO(Result<&1, &1, U32 & String, Unit>):
+  import "../native/gfx_gl.c"
+
+def end_frame(gfx_handle: U32) -> IO(Result<&1, &1, U32 & String, Unit>):
+  import "../native/gfx_gl.c"
+
+def shutdown(gfx_handle: U32) -> IO(Result<&1, &1, U32 & String, Unit>):
+  import "../native/gfx_gl.c"

@@ -1,0 +1,63 @@
+#define GL_GLEXT_PROTOTYPES
+#include "gfx.h"
+#include "buffer_bridge.h"
+#include "io_glfw_bridge.h"
+#include <GLFW/glfw3.h>
+#include <GL/gl.h>
+#include <GL/glext.h>
+#include <errno.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define NG 16u
+#define NS 64u
+#define NB 128u
+#define MASK 255u
+typedef struct { GLFWwindow *window; uint32_t gen; int active; } G;
+typedef struct { GLuint id; uint32_t owner,gen; int active; } S;
+typedef struct { GLuint vao,vbo; const void *ptr; size_t size; uint32_t stride,owner,gen; int active; } B;
+static G gs[NG]; static S ss[NS]; static B bs[NB];
+static uint32_t handle(uint32_t g,uint32_t i){return (g<<8)|(i+1u);}
+static int decode(uint32_t h,uint32_t cap,uint32_t *i,uint32_t *g){uint32_t n=h&MASK;*g=h>>8;if(!h||!n||n>cap||!*g)return EINVAL;*i=n-1;return 0;}
+static G *lookup(uint32_t h){uint32_t i,g;if(decode(h,NG,&i,&g)||!gs[i].active||gs[i].gen!=g)return NULL;return &gs[i];}
+static char *load(const char *p){FILE*f;long n;char*s;if(!p||(f=fopen(p,"rb"))==NULL)return NULL;if(fseek(f,0,SEEK_END)||(n=ftell(f))<0||fseek(f,0,SEEK_SET)){fclose(f);return NULL;}s=malloc((size_t)n+1);if(!s){fclose(f);return NULL;}if(fread(s,1,(size_t)n,f)!=(size_t)n){free(s);fclose(f);return NULL;}s[n]=0;fclose(f);return s;}
+static GLuint compile(GLenum type,const char *path){char *src=load(path);GLuint id;GLint ok=0;if(!src)return 0;id=glCreateShader(type);if(!id){free(src);return 0;}const GLchar *p=src;glShaderSource(id,1,&p,NULL);glCompileShader(id);glGetShaderiv(id,GL_COMPILE_STATUS,&ok);free(src);if(!ok){glDeleteShader(id);return 0;}return id;}
+int gfx_init(uint32_t w,uint32_t*out){GLFWwindow*p=NULL;if(!out)return EINVAL;*out=0;if(io_glfw_get_window(w,&p)||!p)return EINVAL;for(uint32_t i=0;i<NG;i++)if(!gs[i].active){if(!gs[i].gen)gs[i].gen=1;gs[i].window=p;gs[i].active=1;*out=handle(gs[i].gen,i);glfwMakeContextCurrent(p);return 0;}return ENOSPC;}
+int gfx_begin_frame(uint32_t h,float r,float g,float b,float a){G*x=lookup(h);int w=0,he=0;if(!x)return EINVAL;glfwMakeContextCurrent(x->window);glfwGetFramebufferSize(x->window,&w,&he);glViewport(0,0,w,he);glClearColor(r,g,b,a);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);return glGetError()==GL_NO_ERROR?0:EIO;}
+int gfx_create_shader(uint32_t h,const char*vp,const char*fp,uint32_t*out){G*x=lookup(h);GLuint v,f,p;GLint ok=0;if(!x||!vp||!fp||!out)return EINVAL;*out=0;glfwMakeContextCurrent(x->window);v=compile(GL_VERTEX_SHADER,vp);if(!v)return EINVAL;f=compile(GL_FRAGMENT_SHADER,fp);if(!f){glDeleteShader(v);return EINVAL;}p=glCreateProgram();if(!p){glDeleteShader(v);glDeleteShader(f);return ENOMEM;}glAttachShader(p,v);glAttachShader(p,f);glLinkProgram(p);glDeleteShader(v);glDeleteShader(f);glGetProgramiv(p,GL_LINK_STATUS,&ok);if(!ok){glDeleteProgram(p);return EINVAL;}for(uint32_t i=0;i<NS;i++)if(!ss[i].active){if(!ss[i].gen)ss[i].gen=1;ss[i].id=p;ss[i].owner=h;ss[i].active=1;*out=handle(ss[i].gen,i);return 0;}glDeleteProgram(p);return ENOSPC;}
+int gfx_bind_instance_buffer(uint32_t h,uint32_t mem,uint32_t stride,uint32_t*out){G*x=lookup(h);void*ptr=NULL;size_t size=0;uint32_t actual=0;if(!x||!out||stride<16||stride%4)return EINVAL;*out=0;if(bend_buffer_view(mem,&ptr,&size,&actual)||!ptr||!size||stride!=actual||size%stride)return EINVAL;glfwMakeContextCurrent(x->window);for(uint32_t i=0;i<NB;i++)if(!bs[i].active){B*b=&bs[i];if(!b->gen)b->gen=1;glGenVertexArrays(1,&b->vao);glGenBuffers(1,&b->vbo);if(!b->vao||!b->vbo){if(b->vao)glDeleteVertexArrays(1,&b->vao);if(b->vbo)glDeleteBuffers(1,&b->vbo);return EIO;}glBindVertexArray(b->vao);glBindBuffer(GL_ARRAY_BUFFER,b->vbo);glBufferData(GL_ARRAY_BUFFER,(GLsizeiptr)size,ptr,GL_DYNAMIC_DRAW);glEnableVertexAttribArray(1);glVertexAttribPointer(1,4,GL_FLOAT,GL_FALSE,(GLsizei)stride,(const void*)0);glVertexAttribDivisor(1,1);glBindVertexArray(0);b->ptr=ptr;b->size=size;b->stride=stride;b->owner=h;b->active=1;*out=handle(b->gen,i);return glGetError()==GL_NO_ERROR?0:EIO;}return ENOSPC;}
+int gfx_draw_instanced(uint32_t h,uint32_t sh,uint32_t bh,uint32_t count){G*x=lookup(h);uint32_t si,sg,bi,bg;if(!x||decode(sh,NS,&si,&sg)||decode(bh,NB,&bi,&bg))return EINVAL;S*s=&ss[si];B*b=&bs[bi];if(!s->active||s->gen!=sg||s->owner!=h||!b->active||b->gen!=bg||b->owner!=h||(uint64_t)count*b->stride>b->size||count>INT32_MAX)return EINVAL;glfwMakeContextCurrent(x->window);glUseProgram(s->id);glBindVertexArray(b->vao);glBindBuffer(GL_ARRAY_BUFFER,b->vbo);glBufferData(GL_ARRAY_BUFFER,(GLsizeiptr)b->size,b->ptr,GL_DYNAMIC_DRAW);glDrawArraysInstanced(GL_TRIANGLES,0,3,(GLsizei)count);glBindVertexArray(0);return glGetError()==GL_NO_ERROR?0:EIO;}
+int gfx_end_frame(uint32_t h){G*x=lookup(h);if(!x)return EINVAL;glfwMakeContextCurrent(x->window);glfwSwapBuffers(x->window);return 0;}
+int gfx_shutdown(uint32_t h){G*x=lookup(h);if(!x)return EINVAL;glfwMakeContextCurrent(x->window);for(uint32_t i=0;i<NS;i++)if(ss[i].active&&ss[i].owner==h){glDeleteProgram(ss[i].id);ss[i].active=0;if(ss[i].gen<UINT32_MAX)ss[i].gen++;}for(uint32_t i=0;i<NB;i++)if(bs[i].active&&bs[i].owner==h){glDeleteBuffers(1,&bs[i].vbo);glDeleteVertexArrays(1,&bs[i].vao);bs[i].active=0;if(bs[i].gen<UINT32_MAX)bs[i].gen++;}x->active=0;x->window=NULL;if(x->gen<UINT32_MAX)x->gen++;return 0;}
+#ifndef io_res
+#pragma clang diagnostic ignored "-Wextra-tokens"
+typedef uintptr_t Term; typedef void *Env; typedef struct IoWork{int code;const char*text;}IoWork;
+extern Term io_res(Env,IoWork*,Term);extern void io_eff(uint32_t,Term(*)(Env,Term*,IoWork*));
+#endif
+#ifndef CID
+#define C_ID(x) 0
+#define CID C_ID
+#endif
+static Term result(Env e,IoWork*w,Term v,int c){w->code=c;w->text=NULL;return io_res(e,w,v);}
+#ifdef CID(init)
+Term gfx_init_run(Env e,Term*f,IoWork*w){uint32_t h=0;int c=gfx_init((uint32_t)f[0],&h);return result(e,w,h,c);}static void __attribute__((constructor)) gfx_init_use(void){io_eff(CID(init),gfx_init_run);}
+#endif
+#ifdef CID(begin_frame)
+Term gfx_begin_frame_run(Env e,Term*f,IoWork*w){float v[4];for(int i=0;i<4;i++){uint32_t bits=(uint32_t)f[i+1];memcpy(&v[i],&bits,4);}int c=gfx_begin_frame((uint32_t)f[0],v[0],v[1],v[2],v[3]);return result(e,w,0,c);}static void __attribute__((constructor)) gfx_begin_frame_use(void){io_eff(CID(begin_frame),gfx_begin_frame_run);}
+#endif
+#ifdef CID(create_shader)
+Term gfx_create_shader_run(Env e,Term*f,IoWork*w){uint32_t h=0;int c=gfx_create_shader((uint32_t)f[0],(const char*)(uintptr_t)f[1],(const char*)(uintptr_t)f[2],&h);return result(e,w,h,c);}static void __attribute__((constructor)) gfx_create_shader_use(void){io_eff(CID(create_shader),gfx_create_shader_run);}
+#endif
+#ifdef CID(bind_instance_buffer)
+Term gfx_bind_instance_buffer_run(Env e,Term*f,IoWork*w){uint32_t h=0;int c=gfx_bind_instance_buffer((uint32_t)f[0],(uint32_t)f[1],(uint32_t)f[2],&h);return result(e,w,h,c);}static void __attribute__((constructor)) gfx_bind_instance_buffer_use(void){io_eff(CID(bind_instance_buffer),gfx_bind_instance_buffer_run);}
+#endif
+#ifdef CID(draw_instanced)
+Term gfx_draw_instanced_run(Env e,Term*f,IoWork*w){int c=gfx_draw_instanced((uint32_t)f[0],(uint32_t)f[1],(uint32_t)f[2],(uint32_t)f[3]);return result(e,w,0,c);}static void __attribute__((constructor)) gfx_draw_instanced_use(void){io_eff(CID(draw_instanced),gfx_draw_instanced_run);}
+#endif
+#ifdef CID(end_frame)
+Term gfx_end_frame_run(Env e,Term*f,IoWork*w){int c=gfx_end_frame((uint32_t)f[0]);return result(e,w,0,c);}static void __attribute__((constructor)) gfx_end_frame_use(void){io_eff(CID(end_frame),gfx_end_frame_run);}
+#endif
+#ifdef CID(shutdown)
+Term gfx_shutdown_run(Env e,Term*f,IoWork*w){int c=gfx_shutdown((uint32_t)f[0]);return result(e,w,0,c);}static void __attribute__((constructor)) gfx_shutdown_use(void){io_eff(CID(shutdown),gfx_shutdown_run);}
+#endif

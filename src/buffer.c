@@ -280,3 +280,18 @@ Term buffer_destroy_run(Env e, Term* f, IoWork* w)
 }
 static void __attribute__((constructor)) buffer_destroy_use(void) { io_eff(CID(destroy), buffer_destroy_run); }
 #endif
+
+int bend_buffer_view(uint32_t handle, void **out_ptr, size_t *out_size, uint32_t *out_stride)
+{
+    BufferEntry *entry = NULL;
+    void *ptr = NULL;
+    size_t size = 0;
+    if (!out_ptr || !out_size || !out_stride) return EINVAL;
+    *out_ptr = NULL; *out_size = 0; *out_stride = 0;
+    if (buffer_lookup(handle, &entry) != 0) return EINVAL;
+    if (bend_mem_handle_view(entry->memory, &ptr, &size) != BEND_MEM_OK || !ptr) return EINVAL;
+    uint32_t width = buffer_width(entry->kind);
+    if (!width || size != (size_t)entry->components * sizeof(uint32_t)) return EINVAL;
+    *out_ptr = ptr; *out_size = size; *out_stride = width * (uint32_t)sizeof(uint32_t);
+    return 0;
+}

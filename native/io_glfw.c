@@ -82,3 +82,11 @@ static void __attribute__((constructor)) io_event_x_use(void){io_eff(CID(event_x
 
 Term io_event_y_run(Env e,Term*f,IoWork*w){IoEvent v;uint32_t bits=0;int c=io_glfw_event_read((uint32_t)f[0],(uint32_t)f[1],&v);if(!c)memcpy(&bits,&v.y,sizeof(bits));return io_glfw_result(e,w,(Term)bits,c);}
 static void __attribute__((constructor)) io_event_y_use(void){io_eff(CID(event_y),io_event_y_run);}
+
+int io_glfw_get_window(uint32_t handle, GLFWwindow **out_window)
+{
+    IoWindow *entry = io_window(handle);
+    if (!entry || !out_window) return EINVAL;
+    *out_window = entry->window;
+    return 0;
+}
