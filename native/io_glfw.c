@@ -40,6 +40,7 @@ int io_glfw_should_close(uint32_t h){IoWindow*w=io_window(h);return w?glfwWindow
 float io_glfw_delta_time(uint32_t h){IoWindow*w=io_window(h);return w?w->delta_time:0.0f;}
 int io_glfw_shutdown(uint32_t h){IoWindow*w=io_window(h);if(!w)return EINVAL;glfwDestroyWindow(w->window);w->window=NULL;w->active=0;glfwTerminate();return 0;}
 
+static int io_glfw_event_read(uint32_t h,uint32_t index,IoEvent*ev){IoWindow*w=io_window(h);if(!w||!ev)return EINVAL;return io_bus_read(&w->bus,index,ev);}
 static Term io_glfw_result(Env e,IoWork*w,Term value,int code){w->code=code;w->text=NULL;return io_res(e,w,value);}
 #ifdef CID(init)
 Term io_init_run(Env e,Term*f,IoWork*w){uint32_t h=0;int c=io_glfw_init((uint32_t)f[0],(uint32_t)f[1],(uint32_t)f[2],&h);return io_glfw_result(e,w,(Term)h,c);}
@@ -60,4 +61,44 @@ static void __attribute__((constructor)) io_delta_time_use(void){io_eff(CID(delt
 #ifdef CID(shutdown)
 Term io_shutdown_run(Env e,Term*f,IoWork*w){int c=io_glfw_shutdown((uint32_t)f[0]);return io_glfw_result(e,w,term_pak(CID(Unit),0),c);}
 static void __attribute__((constructor)) io_shutdown_use(void){io_eff(CID(shutdown),io_shutdown_run);}
+#endif
+
+#ifdef CID(event_type)
+Term io_event_type_run(Env e,Term*f,IoWork*w){IoEvent v;int c=io_glfw_event_read((uint32_t)f[0],(uint32_t)f[1],&v);return io_glfw_result(e,w,c?0:(Term)(uint32_t)v.type,c);}
+static void __attribute__((constructor)) io_event_type_use(void){io_eff(CID(event_type),io_event_type_run);}
+#endif
+
+#ifdef CID(event_key)
+Term io_event_key_run(Env e,Term*f,IoWork*w){IoEvent v;int c=io_glfw_event_read((uint32_t)f[0],(uint32_t)f[1],&v);return io_glfw_result(e,w,c?0:(Term)(uint32_t)v.key,c);}
+static void __attribute__((constructor)) io_event_key_use(void){io_eff(CID(event_key),io_event_key_run);}
+#endif
+
+#ifdef CID(event_button)
+Term io_event_button_run(Env e,Term*f,IoWork*w){IoEvent v;int c=io_glfw_event_read((uint32_t)f[0],(uint32_t)f[1],&v);return io_glfw_result(e,w,c?0:(Term)(uint32_t)v.button,c);}
+static void __attribute__((constructor)) io_event_button_use(void){io_eff(CID(event_button),io_event_button_run);}
+#endif
+
+#ifdef CID(event_action)
+Term io_event_action_run(Env e,Term*f,IoWork*w){IoEvent v;int c=io_glfw_event_read((uint32_t)f[0],(uint32_t)f[1],&v);return io_glfw_result(e,w,c?0:(Term)(uint32_t)v.action,c);}
+static void __attribute__((constructor)) io_event_action_use(void){io_eff(CID(event_action),io_event_action_run);}
+#endif
+
+#ifdef CID(event_width)
+Term io_event_width_run(Env e,Term*f,IoWork*w){IoEvent v;int c=io_glfw_event_read((uint32_t)f[0],(uint32_t)f[1],&v);return io_glfw_result(e,w,c?0:(Term)(uint32_t)v.width,c);}
+static void __attribute__((constructor)) io_event_width_use(void){io_eff(CID(event_width),io_event_width_run);}
+#endif
+
+#ifdef CID(event_height)
+Term io_event_height_run(Env e,Term*f,IoWork*w){IoEvent v;int c=io_glfw_event_read((uint32_t)f[0],(uint32_t)f[1],&v);return io_glfw_result(e,w,c?0:(Term)(uint32_t)v.height,c);}
+static void __attribute__((constructor)) io_event_height_use(void){io_eff(CID(event_height),io_event_height_run);}
+#endif
+
+#ifdef CID(event_x)
+Term io_event_x_run(Env e,Term*f,IoWork*w){IoEvent v;uint32_t bits=0;int c=io_glfw_event_read((uint32_t)f[0],(uint32_t)f[1],&v);if(!c)memcpy(&bits,&v.x,sizeof(bits));return io_glfw_result(e,w,(Term)bits,c);}
+static void __attribute__((constructor)) io_event_x_use(void){io_eff(CID(event_x),io_event_x_run);}
+#endif
+
+#ifdef CID(event_y)
+Term io_event_y_run(Env e,Term*f,IoWork*w){IoEvent v;uint32_t bits=0;int c=io_glfw_event_read((uint32_t)f[0],(uint32_t)f[1],&v);if(!c)memcpy(&bits,&v.y,sizeof(bits));return io_glfw_result(e,w,(Term)bits,c);}
+static void __attribute__((constructor)) io_event_y_use(void){io_eff(CID(event_y),io_event_y_run);}
 #endif
