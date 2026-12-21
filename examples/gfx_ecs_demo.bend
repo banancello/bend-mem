@@ -96,7 +96,7 @@ def handle_key_event(is_key_down: Bool, is_restore_key: Bool, +world0: U32, +wor
         Unit <- handle_key_event(is_key_down, is_restore_key, world0, world1, world2, world3, world4, snapshot0, snapshot1, snapshot2, snapshot3, snapshot4)
         scan_events(U32.is_eq(U32.add(index, 1), total), U32.add(index, 1), total, window, world0, world1, world2, world3, world4, snapshot0, snapshot1, snapshot2, snapshot3, snapshot4)
 
-@unsafe def run_loop(closed: Bool, +window: U32, +arena: U32, +gfx: U32, +shader: U32, +gpu_buffer: U32, +world0: U32, +world1: U32, +world2: U32, +world3: U32, +world4: U32, +snapshot0: U32, +snapshot1: U32, +snapshot2: U32, +snapshot3: U32, +snapshot4: U32, +positions: U32, +velocities: U32, +colors: U32, +instances: U32, +ecs_count: U32, +draw_count: U32) -> IO(Unit):
+@unsafe def run_loop(closed: Bool, +window: U32, +arena: U32, +gfx: U32, +shader: U32, +gpu_buffer: U32, +world0: U32, +world1: U32, +world2: U32, +world3: U32, +world4: U32, +snapshot0: U32, +snapshot1: U32, +snapshot2: U32, +snapshot3: U32, +snapshot4: U32, +positions: U32, +velocities: U32, +colors: U32, +instances: U32) -> IO(Unit):
   match closed:
     case True{}:
       IO.pure(Unit, Unit{})
@@ -105,16 +105,16 @@ def handle_key_event(is_key_down: Bool, is_restore_key: Bool, +world0: U32, +wor
         Unit <- IO.try(Unit, Arena.reset(arena))
         +event_count: U32 <- IO.try(U32, Io.poll(window, arena))
         +should_close: U32 <- IO.try(U32, Io.should_close(window))
-        Unit <- update_instances(U32.is_eq(ecs_count, 0), 0, ecs_count, 0, world0, positions, velocities, colors, instances)
-        Unit <- update_instances(U32.is_eq(ecs_count, 0), 0, ecs_count, 2048, world1, positions, velocities, colors, instances)
+        Unit <- update_instances(False{}, 0, 2047, 0, world0, positions, velocities, colors, instances)
+        Unit <- update_instances(False{}, 0, 2047, 2048, world1, positions, velocities, colors, instances)
         Unit <- update_instances(U32.is_eq(ecs_count, 0), 0, ecs_count, 4096, world2, positions, velocities, colors, instances)
         Unit <- update_instances(U32.is_eq(ecs_count, 0), 0, ecs_count, 6144, world3, positions, velocities, colors, instances)
         Unit <- update_instances(U32.is_eq(ecs_count, 0), 0, ecs_count, 8192, world4, positions, velocities, colors, instances)
         Unit <- IO.try(Unit, Gfx.begin_frame(gfx, 0.025, 0.035, 0.06, 1.0))
-        Unit <- IO.try(Unit, Gfx.draw_instanced(gfx, shader, gpu_buffer, draw_count))
+        Unit <- IO.try(Unit, Gfx.draw_instanced(gfx, shader, gpu_buffer, 10235))
         Unit <- IO.try(Unit, Gfx.end_frame(gfx))
         Unit <- scan_events(U32.is_eq(event_count, 0), 0, event_count, window, world0, world1, world2, world3, world4, snapshot0, snapshot1, snapshot2, snapshot3, snapshot4)
-        run_loop(U32.is_eq(should_close, 1), window, arena, gfx, shader, gpu_buffer, world0, world1, world2, world3, world4, snapshot0, snapshot1, snapshot2, snapshot3, snapshot4, positions, velocities, colors, instances, 2047, 10235)
+        run_loop(U32.is_eq(should_close, 1), window, arena, gfx, shader, gpu_buffer, world0, world1, world2, world3, world4, snapshot0, snapshot1, snapshot2, snapshot3, snapshot4, positions, velocities, colors, instances)
 
 def main() -> IO(Unit):
   do IO<Unit>:
@@ -154,7 +154,7 @@ def main() -> IO(Unit):
     +shader: U32 <- IO.try(U32, Gfx.create_shader(gfx, "examples/gfx_ecs.vert", "examples/gfx_ecs.frag"))
     +gpu_buffer: U32 <- IO.try(U32, Gfx.bind_instance_buffer(gfx, instances, 64))
     IO.print("bend-mem ECS demo: 10235 renderable ECS entities + 5 rewind markers; 10235 GPU instances; press R to restore five snapshots")
-    Unit <- run_loop(False{}, window, arena, gfx, shader, gpu_buffer, world0, world1, world2, world3, world4, snapshot0, snapshot1, snapshot2, snapshot3, snapshot4, positions, velocities, colors, instances, ecs_count, draw_count)
+    Unit <- run_loop(False{}, window, arena, gfx, shader, gpu_buffer, world0, world1, world2, world3, world4, snapshot0, snapshot1, snapshot2, snapshot3, snapshot4, positions, velocities, colors, instances)
     Unit <- IO.try(Unit, Gfx.shutdown(gfx))
     Unit <- IO.try(Unit, Io.shutdown(window))
     Unit <- IO.try(Unit, Ecs.snapshot_destroy(snapshot0))
