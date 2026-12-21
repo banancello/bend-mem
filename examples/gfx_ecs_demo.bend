@@ -77,6 +77,19 @@ def handle_event(is_r: Bool, is_close: Bool, +world: U32, snapshot: U32) -> IO(U
     case False{}:
       IO.pure(Unit, Unit{})
 
+def scan_events(done: Bool, +index: U32, total: U32, +window: U32, +world: U32, snapshot: U32) -> IO(Unit):
+  match done:
+    case True{}:
+      IO.pure(Unit, Unit{})
+    case False{}:
+      do IO<Unit>:
+        kind: U32 <- IO.try(U32, Io.event_type(window, index))
+        key: U32 <- IO.try(U32, Io.event_key(window, index))
+        is_key_down: Bool = U32.is_eq(kind, 1)
+        is_restore_key: Bool = U32.is_eq(key, 82)
+        Unit <- handle_event(Bool.and(is_key_down, is_restore_key), False{}, world, snapshot)
+        scan_events(U32.is_gte(U32.add(index, 1), total), U32.add(index, 1), total, window, world, snapshot)
+
 def run_loop(closed: Bool, +window: U32, +arena: U32, +gfx: U32, shader: U32, gpu_buffer: U32, +world: U32, snapshot: U32, +positions: U32, +velocities: U32, +colors: U32, +instances: U32, count: U32) -> IO(Unit):
   match closed:
     case True{}:
@@ -89,7 +102,7 @@ def run_loop(closed: Bool, +window: U32, +arena: U32, +gfx: U32, shader: U32, gp
         Unit <- IO.try(Unit, Gfx.begin_frame(gfx, 0.025, 0.035, 0.06, 1.0))
         Unit <- IO.try(Unit, Gfx.draw_instanced(gfx, shader, gpu_buffer, count))
         Unit <- IO.try(Unit, Gfx.end_frame(gfx))
-        Unit <- handle_event(U32.is_eq(event_count, 4294967295), U32.is_eq(should_close, 1), world, snapshot)
+        Unit <- scan_events(U32.is_eq(event_count, 0), 0, event_count, window, world, snapshot)
         run_loop(U32.is_eq(should_close, 1), window, arena, gfx, shader, gpu_buffer, world, snapshot, positions, velocities, colors, instances, count)
 
 def main() -> IO(Unit):
