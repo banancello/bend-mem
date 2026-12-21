@@ -15,7 +15,7 @@ def expect_failure_u32(result: Result<&1, &1, U32 & String, U32>, expected: U32)
   match result:
     case Fail{error}:
       match error:
-        case Tuple{fst: code, snd: _}:
+        case Tuple{code, _}:
           check_equal(code, expected)
     case Done{value}:
       IO.die(Unit, 1, "expected ECS operation to fail")
@@ -24,7 +24,7 @@ def expect_failure_unit(result: Result<&1, &1, U32 & String, Unit>, expected: U3
   match result:
     case Fail{error}:
       match error:
-        case Tuple{fst: code, snd: _}:
+        case Tuple{code, _}:
           check_equal(code, expected)
     case Done{value}:
       IO.die(Unit, 1, "expected ECS operation to fail")
