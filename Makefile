@@ -50,9 +50,9 @@ build/gfx_ecs_demo: examples/gfx_ecs_demo.bend src/ecs.bend src/ecs.c src/buffer
 	$(CC) $(BEND_CFLAGS) -D_GNU_SOURCE -DGL_GLEXT_PROTOTYPES -I native -include native/gfx_gl_api.h build/gfx_ecs_demo.c native/io_bus.c native/mem_handle.c native/mem_sys.c -lglfw -lGL -ldl -lpthread -lm -o $@
 
 
-build/gfx_ecs_demo_vk: examples/gfx_ecs_demo.bend src/ecs.bend src/ecs.c src/buffer.bend src/buffer.c src/arena.bend src/arena.c src/io.bend src/gfx.bend native/gfx_vk.c native/gfx.h native/io_glfw.c native/io_bus.c native/mem_handle.c native/mem_sys.c examples/gfx_ecs.vert examples/gfx_ecs.frag | build
-	$(BEND) examples/gfx_ecs_demo.bend -o build/gfx_ecs_demo_vk.c
-	$(CC) $(BEND_CFLAGS) -I native build/gfx_ecs_demo_vk.c native/gfx_vk.c native/io_glfw.c native/io_bus.c native/mem_handle.c native/mem_sys.c -lglfw -lvulkan -ldl -lpthread -lm -o $@
+build/gfx_ecs_demo_vk: examples/gfx_ecs_demo_vk.bend src/gfx_vk.bend src/ecs.bend src/ecs.c src/buffer.bend src/buffer.c src/arena.bend src/arena.c src/io.bend src/gfx.bend native/gfx_vk.c native/gfx.h native/io_glfw.c native/io_bus.c native/mem_handle.c native/mem_sys.c examples/gfx_ecs.vert examples/gfx_ecs.frag | build
+	$(BEND) examples/gfx_ecs_demo_vk.bend -o build/gfx_ecs_demo_vk.c
+	$(CC) $(BEND_CFLAGS) -I native build/gfx_ecs_demo_vk.c native/io_bus.c native/mem_handle.c native/mem_sys.c -lglfw -lvulkan -ldl -lpthread -lm -o $@
 
 gfx-vk: build/gfx_ecs_demo_vk
 
