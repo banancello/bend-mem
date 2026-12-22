@@ -41,3 +41,15 @@ def world_restore(world: U32, snapshot_handle: U32) -> IO(Result<&1, &1, U32 & S
 
 def snapshot_destroy(snapshot_handle: U32) -> IO(Result<&1, &1, U32 & String, Unit>):
   import "./ecs.c"
+
+def query_tags(world: U32, start_slot: U32, req_lo: U32, req_hi: U32, exc_lo: U32, exc_hi: U32) -> IO(Result<&1, &1, U32 & String, U32>):
+  import "./ecs.c"
+
+def sort_renderables(world: U32) -> IO(Result<&1, &1, U32 & String, U32>):
+  import "./ecs.c"
+
+def emit_event(world: U32, kind: U32, payload: U32) -> IO(Result<&1, &1, U32 & String, U32>):
+  import "./ecs.c"
+
+def read_events(index: U32, clear_after: U32) -> IO(Result<&1, &1, U32 & String, U32>):
+  import "./ecs.c"

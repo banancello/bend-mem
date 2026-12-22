@@ -1,0 +1,991 @@
+#define _POSIX_C_SOURCE 200809L
+#include "gfx.h"
+#include "io_glfw_bridge.h"
+#include "buffer_bridge.h"
+#include <vulkan/vulkan.h>
+#include <GLFW/glfw3.h>
+#include <errno.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+#ifndef io_res
+typedef uintptr_t Term;
+typedef void *Env;
+typedef struct IoWork { int code; const char *text; } IoWork;
+extern char *io_cstr(Env, Term, uint64_t *);
+#endif
+
+#define VK_GFX_CAPACITY 16u
+
+typedef struct VkGfxEntry {
+    GLFWwindow *window;
+    VkInstance instance;
+    VkSurfaceKHR surface;
+    VkPhysicalDevice physical_device;
+    VkDevice device;
+    VkQueue queue;
+    uint32_t queue_family;
+    VkSwapchainKHR swapchain;
+    VkFormat swap_format;
+    VkExtent2D extent;
+    VkImage *images;
+    VkImageView *views;
+    VkFramebuffer *framebuffers;
+    uint32_t image_count;
+    VkRenderPass render_pass;
+    VkPipelineLayout pipeline_layout;
+    VkPipeline pipeline;
+    VkShaderModule vertex_module;
+    VkShaderModule fragment_module;
+    VkCommandPool command_pool;
+    VkCommandBuffer command_buffer;
+    VkSemaphore image_available;
+    VkSemaphore render_finished;
+    VkFence frame_fence;
+    uint32_t current_image;
+    VkBuffer instance_buffer;
+    VkDeviceMemory instance_memory;
+    void *instance_map;
+    size_t instance_size;
+    uint32_t instance_stride;
+    uint32_t source_buffer;
+    uint32_t generation;
+    struct timespec frame_start;
+    int frame_active;
+    int resize_pending;
+    int active;
+} VkGfxEntry;
+
+static VkGfxEntry entries[VK_GFX_CAPACITY];
+
+static uint32_t make_handle(uint32_t generation, uint32_t index)
+{
+    return (generation << 8) | (index + 1u);
+}
+
+static int decode_handle(uint32_t handle, uint32_t *index, uint32_t *generation)
+{
+    uint32_t slot = handle & 255u;
+    *generation = handle >> 8;
+    if (!handle || !slot || slot > VK_GFX_CAPACITY || !*generation)
+        return EINVAL;
+    *index = slot - 1u;
+    return 0;
+}
+
+static VkGfxEntry *lookup(uint32_t handle)
+{
+    uint32_t index = 0, generation = 0;
+    if (decode_handle(handle, &index, &generation))
+        return NULL;
+    VkGfxEntry *entry = &entries[index];
+    return entry->active && entry->generation == generation ? entry : NULL;
+}
+
+static int vk_error(VkResult result)
+{
+    if (result == VK_SUCCESS)
+        return 0;
+    if (result == VK_ERROR_OUT_OF_HOST_MEMORY || result == VK_ERROR_OUT_OF_DEVICE_MEMORY)
+        return ENOMEM;
+    if (result == VK_ERROR_DEVICE_LOST)
+        return EIO;
+    if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR)
+        return EAGAIN;
+    return EIO;
+}
+
+static uint32_t memory_type(VkGfxEntry *entry, uint32_t bits, VkMemoryPropertyFlags flags)
+{
+    VkPhysicalDeviceMemoryProperties properties;
+    vkGetPhysicalDeviceMemoryProperties(entry->physical_device, &properties);
+    for (uint32_t i = 0; i < properties.memoryTypeCount; ++i)
+        if ((bits & (1u << i)) &&
+            (properties.memoryTypes[i].propertyFlags & flags) == flags)
+            return i;
+    return UINT32_MAX;
+}
+
+static int read_spirv(const char *path, uint32_t **words, size_t *size)
+{
+    FILE *file = fopen(path, "rb");
+    if (!file)
+        return errno ? errno : EIO;
+    if (fseek(file, 0, SEEK_END)) {
+        fclose(file);
+        return EIO;
+    }
+    long length = ftell(file);
+    if (length < 20 || (length & 3) != 0 || fseek(file, 0, SEEK_SET)) {
+        fclose(file);
+        return EINVAL;
+    }
+    uint32_t *data = malloc((size_t)length);
+    if (!data) {
+        fclose(file);
+        return ENOMEM;
+    }
+    if (fread(data, 1, (size_t)length, file) != (size_t)length) {
+        free(data);
+        fclose(file);
+        return EIO;
+    }
+    fclose(file);
+    if (data[0] != 0x07230203u) {
+        free(data);
+        return EINVAL;
+    }
+    *words = data;
+    *size = (size_t)length;
+    return 0;
+}
+
+static void destroy_swapchain(VkGfxEntry *entry)
+{
+    if (entry->device == VK_NULL_HANDLE)
+        return;
+    for (uint32_t i = 0; i < entry->image_count; ++i) {
+        if (entry->framebuffers && entry->framebuffers[i])
+            vkDestroyFramebuffer(entry->device, entry->framebuffers[i], NULL);
+        if (entry->views && entry->views[i])
+            vkDestroyImageView(entry->device, entry->views[i], NULL);
+    }
+    free(entry->framebuffers);
+    free(entry->views);
+    free(entry->images);
+    entry->framebuffers = NULL;
+    entry->views = NULL;
+    entry->images = NULL;
+    entry->image_count = 0;
+    if (entry->pipeline)
+        vkDestroyPipeline(entry->device, entry->pipeline, NULL);
+    if (entry->pipeline_layout)
+        vkDestroyPipelineLayout(entry->device, entry->pipeline_layout, NULL);
+    if (entry->render_pass)
+        vkDestroyRenderPass(entry->device, entry->render_pass, NULL);
+    entry->pipeline = VK_NULL_HANDLE;
+    entry->pipeline_layout = VK_NULL_HANDLE;
+    entry->render_pass = VK_NULL_HANDLE;
+    if (entry->swapchain)
+        vkDestroySwapchainKHR(entry->device, entry->swapchain, NULL);
+    entry->swapchain = VK_NULL_HANDLE;
+}
+
+static int create_pipeline(VkGfxEntry *entry)
+{
+    if (!entry->vertex_module || !entry->fragment_module)
+        return 0;
+    VkPipelineShaderStageCreateInfo stages[2] = {
+        {
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+            .stage = VK_SHADER_STAGE_VERTEX_BIT,
+            .module = entry->vertex_module,
+            .pName = "main"
+        },
+        {
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+            .stage = VK_SHADER_STAGE_FRAGMENT_BIT,
+            .module = entry->fragment_module,
+            .pName = "main"
+        }
+    };
+    VkVertexInputBindingDescription binding = {
+        .binding = 0,
+        .stride = entry->instance_stride ? entry->instance_stride : 64u,
+        .inputRate = VK_VERTEX_INPUT_RATE_INSTANCE
+    };
+    VkVertexInputAttributeDescription attribute = {
+        .location = 0,
+        .binding = 0,
+        .format = VK_FORMAT_R32G32B32A32_SFLOAT,
+        .offset = 0
+    };
+    VkPipelineVertexInputStateCreateInfo vertex_input = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+        .vertexBindingDescriptionCount = 1,
+        .pVertexBindingDescriptions = &binding,
+        .vertexAttributeDescriptionCount = 1,
+        .pVertexAttributeDescriptions = &attribute
+    };
+    VkPipelineInputAssemblyStateCreateInfo assembly = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+        .topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST
+    };
+    VkPipelineViewportStateCreateInfo viewport = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
+        .viewportCount = 1,
+        .scissorCount = 1
+    };
+    VkPipelineRasterizationStateCreateInfo raster = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
+        .polygonMode = VK_POLYGON_MODE_FILL,
+        .cullMode = VK_CULL_MODE_NONE,
+        .frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE,
+        .lineWidth = 1.0f
+    };
+    VkPipelineMultisampleStateCreateInfo multisample = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
+        .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT
+    };
+    VkPipelineColorBlendAttachmentState blend_attachment = {
+        .colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+                          VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT
+    };
+    VkPipelineColorBlendStateCreateInfo blend = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
+        .attachmentCount = 1,
+        .pAttachments = &blend_attachment
+    };
+    VkDynamicState dynamic_states[] = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR };
+    VkPipelineDynamicStateCreateInfo dynamic = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
+        .dynamicStateCount = 2,
+        .pDynamicStates = dynamic_states
+    };
+    VkPipelineLayoutCreateInfo layout_info = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO
+    };
+    VkResult result = vkCreatePipelineLayout(entry->device, &layout_info, NULL,
+                                             &entry->pipeline_layout);
+    if (result != VK_SUCCESS)
+        return vk_error(result);
+    VkGraphicsPipelineCreateInfo info = {
+        .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+        .stageCount = 2,
+        .pStages = stages,
+        .pVertexInputState = &vertex_input,
+        .pInputAssemblyState = &assembly,
+        .pViewportState = &viewport,
+        .pRasterizationState = &raster,
+        .pMultisampleState = &multisample,
+        .pColorBlendState = &blend,
+        .pDynamicState = &dynamic,
+        .layout = entry->pipeline_layout,
+        .renderPass = entry->render_pass,
+        .subpass = 0
+    };
+    result = vkCreateGraphicsPipelines(entry->device, VK_NULL_HANDLE, 1, &info, NULL,
+                                       &entry->pipeline);
+    return vk_error(result);
+}
+
+static int create_swapchain(VkGfxEntry *entry)
+{
+    int width = 0, height = 0;
+    glfwGetFramebufferSize(entry->window, &width, &height);
+    while ((width == 0 || height == 0) && !glfwWindowShouldClose(entry->window)) {
+        glfwWaitEvents();
+        glfwGetFramebufferSize(entry->window, &width, &height);
+    }
+    if (width <= 0 || height <= 0)
+        return EIO;
+
+    VkSurfaceCapabilitiesKHR caps;
+    VkResult result = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(entry->physical_device,
+                                                                 entry->surface, &caps);
+    if (result != VK_SUCCESS)
+        return vk_error(result);
+    uint32_t format_count = 0;
+    result = vkGetPhysicalDeviceSurfaceFormatsKHR(entry->physical_device, entry->surface,
+                                                   &format_count, NULL);
+    if (result != VK_SUCCESS || !format_count)
+        return EIO;
+    VkSurfaceFormatKHR *formats = calloc(format_count, sizeof(*formats));
+    if (!formats)
+        return ENOMEM;
+    result = vkGetPhysicalDeviceSurfaceFormatsKHR(entry->physical_device, entry->surface,
+                                                   &format_count, formats);
+    if (result != VK_SUCCESS) {
+        free(formats);
+        return EIO;
+    }
+    VkSurfaceFormatKHR chosen = formats[0];
+    for (uint32_t i = 0; i < format_count; ++i)
+        if (formats[i].format == VK_FORMAT_B8G8R8A8_UNORM &&
+            formats[i].colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
+            chosen = formats[i];
+            break;
+        }
+    free(formats);
+
+    VkExtent2D extent = caps.currentExtent;
+    if (extent.width == UINT32_MAX) {
+        extent.width = (uint32_t)width;
+        extent.height = (uint32_t)height;
+        if (extent.width < caps.minImageExtent.width) extent.width = caps.minImageExtent.width;
+        if (extent.width > caps.maxImageExtent.width) extent.width = caps.maxImageExtent.width;
+        if (extent.height < caps.minImageExtent.height) extent.height = caps.minImageExtent.height;
+        if (extent.height > caps.maxImageExtent.height) extent.height = caps.maxImageExtent.height;
+    }
+    uint32_t image_count = caps.minImageCount + 1u;
+    if (caps.maxImageCount && image_count > caps.maxImageCount)
+        image_count = caps.maxImageCount;
+    VkCompositeAlphaFlagBitsKHR composite_alpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+    if (!(caps.supportedCompositeAlpha & composite_alpha)) {
+        const VkCompositeAlphaFlagBitsKHR choices[] = {
+            VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,
+            VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR,
+            VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR
+        };
+        for (uint32_t i = 0; i < 3; ++i)
+            if (caps.supportedCompositeAlpha & choices[i]) {
+                composite_alpha = choices[i];
+                break;
+            }
+    }
+    VkSwapchainCreateInfoKHR swap_info = {
+        .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
+        .surface = entry->surface,
+        .minImageCount = image_count,
+        .imageFormat = chosen.format,
+        .imageColorSpace = chosen.colorSpace,
+        .imageExtent = extent,
+        .imageArrayLayers = 1,
+        .imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+        .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE,
+        .preTransform = caps.currentTransform,
+        .compositeAlpha = composite_alpha,
+        .presentMode = VK_PRESENT_MODE_FIFO_KHR,
+        .clipped = VK_TRUE,
+        .oldSwapchain = entry->swapchain
+    };
+    VkSwapchainKHR new_swapchain = VK_NULL_HANDLE;
+    result = vkCreateSwapchainKHR(entry->device, &swap_info, NULL, &new_swapchain);
+    if (result != VK_SUCCESS)
+        return vk_error(result);
+    VkSwapchainKHR old_swapchain = entry->swapchain;
+    entry->swapchain = new_swapchain;
+    if (old_swapchain) {
+        for (uint32_t i = 0; i < entry->image_count; ++i) {
+            if (entry->framebuffers && entry->framebuffers[i])
+                vkDestroyFramebuffer(entry->device, entry->framebuffers[i], NULL);
+            if (entry->views && entry->views[i])
+                vkDestroyImageView(entry->device, entry->views[i], NULL);
+        }
+        free(entry->framebuffers);
+        free(entry->views);
+        free(entry->images);
+        entry->framebuffers = NULL;
+        entry->views = NULL;
+        entry->images = NULL;
+        entry->image_count = 0;
+        if (entry->pipeline) vkDestroyPipeline(entry->device, entry->pipeline, NULL);
+        if (entry->pipeline_layout) vkDestroyPipelineLayout(entry->device, entry->pipeline_layout, NULL);
+        if (entry->render_pass) vkDestroyRenderPass(entry->device, entry->render_pass, NULL);
+        entry->pipeline = VK_NULL_HANDLE;
+        entry->pipeline_layout = VK_NULL_HANDLE;
+        entry->render_pass = VK_NULL_HANDLE;
+        vkDestroySwapchainKHR(entry->device, old_swapchain, NULL);
+    }
+
+    result = vkGetSwapchainImagesKHR(entry->device, entry->swapchain, &entry->image_count, NULL);
+    if (result != VK_SUCCESS || !entry->image_count)
+        return EIO;
+    entry->images = calloc(entry->image_count, sizeof(*entry->images));
+    entry->views = calloc(entry->image_count, sizeof(*entry->views));
+    entry->framebuffers = calloc(entry->image_count, sizeof(*entry->framebuffers));
+    if (!entry->images || !entry->views || !entry->framebuffers)
+        return ENOMEM;
+    result = vkGetSwapchainImagesKHR(entry->device, entry->swapchain,
+                                     &entry->image_count, entry->images);
+    if (result != VK_SUCCESS)
+        return EIO;
+    entry->swap_format = chosen.format;
+    entry->extent = extent;
+
+    for (uint32_t i = 0; i < entry->image_count; ++i) {
+        VkImageViewCreateInfo view_info = {
+            .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+            .image = entry->images[i],
+            .viewType = VK_IMAGE_VIEW_TYPE_2D,
+            .format = entry->swap_format,
+            .components = {
+                VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY,
+                VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY
+            },
+            .subresourceRange = {
+                .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+                .baseMipLevel = 0,
+                .levelCount = 1,
+                .baseArrayLayer = 0,
+                .layerCount = 1
+            }
+        };
+        result = vkCreateImageView(entry->device, &view_info, NULL, &entry->views[i]);
+        if (result != VK_SUCCESS)
+            return EIO;
+    }
+    VkAttachmentDescription attachment = {
+        .format = entry->swap_format,
+        .samples = VK_SAMPLE_COUNT_1_BIT,
+        .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+        .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+        .stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
+        .stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
+        .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+        .finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR
+    };
+    VkAttachmentReference reference = {
+        .attachment = 0,
+        .layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
+    };
+    VkSubpassDescription subpass = {
+        .pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS,
+        .colorAttachmentCount = 1,
+        .pColorAttachments = &reference
+    };
+    VkSubpassDependency dependency = {
+        .srcSubpass = VK_SUBPASS_EXTERNAL,
+        .dstSubpass = 0,
+        .srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+        .dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+        .dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT
+    };
+    VkRenderPassCreateInfo pass_info = {
+        .sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,
+        .attachmentCount = 1,
+        .pAttachments = &attachment,
+        .subpassCount = 1,
+        .pSubpasses = &subpass,
+        .dependencyCount = 1,
+        .pDependencies = &dependency
+    };
+    result = vkCreateRenderPass(entry->device, &pass_info, NULL, &entry->render_pass);
+    if (result != VK_SUCCESS)
+        return EIO;
+    for (uint32_t i = 0; i < entry->image_count; ++i) {
+        VkFramebufferCreateInfo fb_info = {
+            .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
+            .renderPass = entry->render_pass,
+            .attachmentCount = 1,
+            .pAttachments = &entry->views[i],
+            .width = entry->extent.width,
+            .height = entry->extent.height,
+            .layers = 1
+        };
+        result = vkCreateFramebuffer(entry->device, &fb_info, NULL, &entry->framebuffers[i]);
+        if (result != VK_SUCCESS)
+            return EIO;
+    }
+    return create_pipeline(entry);
+}
+
+static int create_device(VkGfxEntry *entry)
+{
+    uint32_t extension_count = 0;
+    const char **extensions = glfwGetRequiredInstanceExtensions(&extension_count);
+    if (!extensions || !extension_count)
+        return EIO;
+    VkApplicationInfo app = {
+        .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
+        .pApplicationName = "bend-mem",
+        .applicationVersion = VK_MAKE_VERSION(1, 2, 1),
+        .pEngineName = "bend-mem",
+        .engineVersion = VK_MAKE_VERSION(1, 2, 1),
+        .apiVersion = VK_API_VERSION_1_0
+    };
+    VkInstanceCreateInfo instance_info = {
+        .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
+        .pApplicationInfo = &app,
+        .enabledExtensionCount = extension_count,
+        .ppEnabledExtensionNames = extensions
+    };
+    VkResult result = vkCreateInstance(&instance_info, NULL, &entry->instance);
+    if (result != VK_SUCCESS)
+        return vk_error(result);
+    if (glfwCreateWindowSurface(entry->instance, entry->window, NULL, &entry->surface) != VK_SUCCESS)
+        return EIO;
+
+    uint32_t count = 0;
+    result = vkEnumeratePhysicalDevices(entry->instance, &count, NULL);
+    if (result != VK_SUCCESS || !count)
+        return ENODEV;
+    VkPhysicalDevice *devices = calloc(count, sizeof(*devices));
+    if (!devices)
+        return ENOMEM;
+    result = vkEnumeratePhysicalDevices(entry->instance, &count, devices);
+    if (result != VK_SUCCESS) {
+        free(devices);
+        return EIO;
+    }
+    const char *device_extensions[] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
+    for (uint32_t d = 0; d < count && entry->physical_device == VK_NULL_HANDLE; ++d) {
+        uint32_t family_count = 0;
+        vkGetPhysicalDeviceQueueFamilyProperties(devices[d], &family_count, NULL);
+        VkQueueFamilyProperties *families = calloc(family_count, sizeof(*families));
+        if (!families)
+            continue;
+        vkGetPhysicalDeviceQueueFamilyProperties(devices[d], &family_count, families);
+        for (uint32_t q = 0; q < family_count; ++q) {
+            VkBool32 present = VK_FALSE;
+            vkGetPhysicalDeviceSurfaceSupportKHR(devices[d], q, entry->surface, &present);
+            if ((families[q].queueFlags & VK_QUEUE_GRAPHICS_BIT) && families[q].queueCount && present) {
+                uint32_t ext_count = 0;
+                vkEnumerateDeviceExtensionProperties(devices[d], NULL, &ext_count, NULL);
+                VkExtensionProperties *available = calloc(ext_count, sizeof(*available));
+                int has_swapchain = 0;
+                if (available) {
+                    vkEnumerateDeviceExtensionProperties(devices[d], NULL, &ext_count, available);
+                    for (uint32_t k = 0; k < ext_count; ++k)
+                        if (strcmp(available[k].extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0)
+                            has_swapchain = 1;
+                    free(available);
+                }
+                if (has_swapchain) {
+                    entry->physical_device = devices[d];
+                    entry->queue_family = q;
+                    break;
+                }
+            }
+        }
+        free(families);
+    }
+    free(devices);
+    if (entry->physical_device == VK_NULL_HANDLE)
+        return ENODEV;
+    float priority = 1.0f;
+    VkDeviceQueueCreateInfo queue_info = {
+        .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
+        .queueFamilyIndex = entry->queue_family,
+        .queueCount = 1,
+        .pQueuePriorities = &priority
+    };
+    VkDeviceCreateInfo device_info = {
+        .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
+        .queueCreateInfoCount = 1,
+        .pQueueCreateInfos = &queue_info,
+        .enabledExtensionCount = 1,
+        .ppEnabledExtensionNames = device_extensions
+    };
+    result = vkCreateDevice(entry->physical_device, &device_info, NULL, &entry->device);
+    if (result != VK_SUCCESS)
+        return vk_error(result);
+    vkGetDeviceQueue(entry->device, entry->queue_family, 0, &entry->queue);
+
+    VkCommandPoolCreateInfo pool_info = {
+        .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
+        .flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
+        .queueFamilyIndex = entry->queue_family
+    };
+    result = vkCreateCommandPool(entry->device, &pool_info, NULL, &entry->command_pool);
+    if (result != VK_SUCCESS)
+        return EIO;
+    VkCommandBufferAllocateInfo command_info = {
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+        .commandPool = entry->command_pool,
+        .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+        .commandBufferCount = 1
+    };
+    result = vkAllocateCommandBuffers(entry->device, &command_info, &entry->command_buffer);
+    if (result != VK_SUCCESS)
+        return EIO;
+    VkSemaphoreCreateInfo semaphore_info = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
+    if (vkCreateSemaphore(entry->device, &semaphore_info, NULL, &entry->image_available) != VK_SUCCESS ||
+        vkCreateSemaphore(entry->device, &semaphore_info, NULL, &entry->render_finished) != VK_SUCCESS)
+        return EIO;
+    VkFenceCreateInfo fence_info = {
+        .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
+        .flags = VK_FENCE_CREATE_SIGNALED_BIT
+    };
+    if (vkCreateFence(entry->device, &fence_info, NULL, &entry->frame_fence) != VK_SUCCESS)
+        return EIO;
+    return create_swapchain(entry);
+}
+
+int gfx_init(uint32_t window, uint32_t *out)
+{
+    if (!out)
+        return EINVAL;
+    *out = 0;
+    GLFWwindow *native_window = NULL;
+    if (io_glfw_get_window(window, &native_window) || !native_window)
+        return EINVAL;
+    for (uint32_t i = 0; i < VK_GFX_CAPACITY; ++i) {
+        VkGfxEntry *entry = &entries[i];
+        if (entry->active)
+            continue;
+        uint32_t generation = entry->generation ? entry->generation : 1u;
+        memset(entry, 0, sizeof(*entry));
+        entry->generation = generation;
+        entry->window = native_window;
+        int code = create_device(entry);
+        if (code) {
+            if (entry->device) vkDeviceWaitIdle(entry->device);
+            destroy_swapchain(entry);
+            if (entry->frame_fence) vkDestroyFence(entry->device, entry->frame_fence, NULL);
+            if (entry->image_available) vkDestroySemaphore(entry->device, entry->image_available, NULL);
+            if (entry->render_finished) vkDestroySemaphore(entry->device, entry->render_finished, NULL);
+            if (entry->command_pool) vkDestroyCommandPool(entry->device, entry->command_pool, NULL);
+            if (entry->device) vkDestroyDevice(entry->device, NULL);
+            if (entry->surface) vkDestroySurfaceKHR(entry->instance, entry->surface, NULL);
+            if (entry->instance) vkDestroyInstance(entry->instance, NULL);
+            entry->device = VK_NULL_HANDLE;
+            entry->instance = VK_NULL_HANDLE;
+            return code;
+        }
+        entry->active = 1;
+        *out = make_handle(entry->generation, i);
+        return 0;
+    }
+    return ENOSPC;
+}
+
+int gfx_create_shader(uint32_t handle, const char *vertex_path, const char *fragment_path,
+                      uint32_t *out)
+{
+    VkGfxEntry *entry = lookup(handle);
+    if (!entry || !vertex_path || !fragment_path || !out)
+        return EINVAL;
+    *out = 0;
+    uint32_t *vertex = NULL, *fragment = NULL;
+    size_t vertex_size = 0, fragment_size = 0;
+    int code = read_spirv(vertex_path, &vertex, &vertex_size);
+    if (!code)
+        code = read_spirv(fragment_path, &fragment, &fragment_size);
+    if (code) {
+        free(vertex);
+        free(fragment);
+        return code;
+    }
+    vkDeviceWaitIdle(entry->device);
+    if (entry->pipeline) {
+        vkDestroyPipeline(entry->device, entry->pipeline, NULL);
+        entry->pipeline = VK_NULL_HANDLE;
+    }
+    if (entry->pipeline_layout) {
+        vkDestroyPipelineLayout(entry->device, entry->pipeline_layout, NULL);
+        entry->pipeline_layout = VK_NULL_HANDLE;
+    }
+    if (entry->vertex_module) vkDestroyShaderModule(entry->device, entry->vertex_module, NULL);
+    if (entry->fragment_module) vkDestroyShaderModule(entry->device, entry->fragment_module, NULL);
+    VkShaderModuleCreateInfo info = {
+        .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
+        .codeSize = vertex_size,
+        .pCode = vertex
+    };
+    VkResult result = vkCreateShaderModule(entry->device, &info, NULL, &entry->vertex_module);
+    if (result == VK_SUCCESS) {
+        info.codeSize = fragment_size;
+        info.pCode = fragment;
+        result = vkCreateShaderModule(entry->device, &info, NULL, &entry->fragment_module);
+    }
+    free(vertex);
+    free(fragment);
+    if (result != VK_SUCCESS)
+        return EINVAL;
+    code = create_pipeline(entry);
+    if (code)
+        return code;
+    *out = handle;
+    return 0;
+}
+
+int gfx_bind_instance_buffer(uint32_t handle, uint32_t buffer, uint32_t stride, uint32_t *out)
+{
+    VkGfxEntry *entry = lookup(handle);
+    if (!entry || !out || buffer == 0 || stride != 64u)
+        return EINVAL;
+    *out = 0;
+    void *source = NULL;
+    size_t size = 0;
+    uint32_t actual_stride = 0;
+    if (bend_buffer_view(buffer, &source, &size, &actual_stride) || !source ||
+        actual_stride != stride || !size || size % stride)
+        return EINVAL;
+    vkDeviceWaitIdle(entry->device);
+    if (entry->instance_map) {
+        vkUnmapMemory(entry->device, entry->instance_memory);
+        entry->instance_map = NULL;
+    }
+    if (entry->instance_buffer) vkDestroyBuffer(entry->device, entry->instance_buffer, NULL);
+    if (entry->instance_memory) vkFreeMemory(entry->device, entry->instance_memory, NULL);
+    entry->instance_buffer = VK_NULL_HANDLE;
+    entry->instance_memory = VK_NULL_HANDLE;
+    VkBufferCreateInfo buffer_info = {
+        .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+        .size = size,
+        .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+        .sharingMode = VK_SHARING_MODE_EXCLUSIVE
+    };
+    VkResult result = vkCreateBuffer(entry->device, &buffer_info, NULL, &entry->instance_buffer);
+    if (result != VK_SUCCESS)
+        return ENOMEM;
+    VkMemoryRequirements requirements;
+    vkGetBufferMemoryRequirements(entry->device, entry->instance_buffer, &requirements);
+    uint32_t type = memory_type(entry, requirements.memoryTypeBits,
+                                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                                VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    if (type == UINT32_MAX)
+        return ENOTSUP;
+    VkMemoryAllocateInfo allocation = {
+        .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
+        .allocationSize = requirements.size,
+        .memoryTypeIndex = type
+    };
+    result = vkAllocateMemory(entry->device, &allocation, NULL, &entry->instance_memory);
+    if (result != VK_SUCCESS)
+        return ENOMEM;
+    result = vkBindBufferMemory(entry->device, entry->instance_buffer, entry->instance_memory, 0);
+    if (result != VK_SUCCESS)
+        return EIO;
+    result = vkMapMemory(entry->device, entry->instance_memory, 0, requirements.size, 0,
+                         &entry->instance_map);
+    if (result != VK_SUCCESS)
+        return EIO;
+    memcpy(entry->instance_map, source, size);
+    entry->instance_size = size;
+    entry->instance_stride = stride;
+    entry->source_buffer = buffer;
+    *out = buffer;
+    return 0;
+}
+
+int gfx_begin_frame(uint32_t handle, float r, float g, float b, float a)
+{
+    VkGfxEntry *entry = lookup(handle);
+    if (!entry)
+        return EINVAL;
+    if (entry->frame_active)
+        return EBUSY;
+    if (clock_gettime(CLOCK_MONOTONIC, &entry->frame_start))
+        return errno ? errno : EIO;
+    VkResult result = vkWaitForFences(entry->device, 1, &entry->frame_fence, VK_TRUE, UINT64_MAX);
+    if (result != VK_SUCCESS)
+        return EIO;
+    uint32_t image_index = 0;
+    result = vkAcquireNextImageKHR(entry->device, entry->swapchain, UINT64_MAX,
+                                   entry->image_available, VK_NULL_HANDLE, &image_index);
+    if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+        vkDeviceWaitIdle(entry->device);
+        int code = create_swapchain(entry);
+        if (code)
+            return code;
+        result = vkAcquireNextImageKHR(entry->device, entry->swapchain, UINT64_MAX,
+                                       entry->image_available, VK_NULL_HANDLE, &image_index);
+    }
+    if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
+        return EIO;
+    entry->current_image = image_index;
+    entry->resize_pending = result == VK_SUBOPTIMAL_KHR;
+    if (entry->instance_map && entry->instance_size && entry->source_buffer) {
+        void *source = NULL;
+        size_t source_size = 0;
+        uint32_t source_stride = 0;
+        if (bend_buffer_view(entry->source_buffer, &source, &source_size, &source_stride) != 0 ||
+            source_size != entry->instance_size || source_stride != entry->instance_stride)
+            return EINVAL;
+        memcpy(entry->instance_map, source, source_size);
+    }
+    vkResetFences(entry->device, 1, &entry->frame_fence);
+    vkResetCommandBuffer(entry->command_buffer, 0);
+    VkCommandBufferBeginInfo begin = {
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+        .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT
+    };
+    if (vkBeginCommandBuffer(entry->command_buffer, &begin) != VK_SUCCESS)
+        return EIO;
+    VkClearValue clear = { .color = { .float32 = { r, g, b, a } } };
+    VkRenderPassBeginInfo pass = {
+        .sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
+        .renderPass = entry->render_pass,
+        .framebuffer = entry->framebuffers[image_index],
+        .renderArea = { .offset = { 0, 0 }, .extent = entry->extent },
+        .clearValueCount = 1,
+        .pClearValues = &clear
+    };
+    vkCmdBeginRenderPass(entry->command_buffer, &pass, VK_SUBPASS_CONTENTS_INLINE);
+    entry->frame_active = 1;
+    return 0;
+}
+
+int gfx_draw_instanced(uint32_t handle, uint32_t shader, uint32_t buffer, uint32_t count)
+{
+    VkGfxEntry *entry = lookup(handle);
+    if (!entry || !entry->frame_active || shader != handle || buffer != entry->source_buffer ||
+        !entry->pipeline || !entry->instance_buffer || count > UINT32_MAX / 64u ||
+        (size_t)count * 64u > entry->instance_size)
+        return EINVAL;
+    VkViewport viewport = {
+        .x = 0.0f, .y = 0.0f,
+        .width = (float)entry->extent.width,
+        .height = (float)entry->extent.height,
+        .minDepth = 0.0f, .maxDepth = 1.0f
+    };
+    VkRect2D scissor = { .offset = { 0, 0 }, .extent = entry->extent };
+    vkCmdBindPipeline(entry->command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, entry->pipeline);
+    vkCmdSetViewport(entry->command_buffer, 0, 1, &viewport);
+    vkCmdSetScissor(entry->command_buffer, 0, 1, &scissor);
+    VkDeviceSize offset = 0;
+    vkCmdBindVertexBuffers(entry->command_buffer, 0, 1, &entry->instance_buffer, &offset);
+    vkCmdDraw(entry->command_buffer, 3, count, 0, 0);
+    return 0;
+}
+
+int gfx_end_frame(uint32_t handle)
+{
+    VkGfxEntry *entry = lookup(handle);
+    if (!entry || !entry->frame_active)
+        return EINVAL;
+    vkCmdEndRenderPass(entry->command_buffer);
+    if (vkEndCommandBuffer(entry->command_buffer) != VK_SUCCESS) {
+        entry->frame_active = 0;
+        return EIO;
+    }
+    VkPipelineStageFlags wait_stage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    VkSubmitInfo submit = {
+        .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+        .waitSemaphoreCount = 1,
+        .pWaitSemaphores = &entry->image_available,
+        .pWaitDstStageMask = &wait_stage,
+        .commandBufferCount = 1,
+        .pCommandBuffers = &entry->command_buffer,
+        .signalSemaphoreCount = 1,
+        .pSignalSemaphores = &entry->render_finished
+    };
+    VkResult result = vkQueueSubmit(entry->queue, 1, &submit, entry->frame_fence);
+    if (result != VK_SUCCESS) {
+        entry->frame_active = 0;
+        return EIO;
+    }
+    VkPresentInfoKHR present = {
+        .sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
+        .waitSemaphoreCount = 1,
+        .pWaitSemaphores = &entry->render_finished,
+        .swapchainCount = 1,
+        .pSwapchains = &entry->swapchain,
+        .pImageIndices = &entry->current_image
+    };
+    result = vkQueuePresentKHR(entry->queue, &present);
+    entry->frame_active = 0;
+    struct timespec end;
+    if (clock_gettime(CLOCK_MONOTONIC, &end))
+        return errno ? errno : EIO;
+    double elapsed = (double)(end.tv_sec - entry->frame_start.tv_sec) * 1000.0 +
+                     (double)(end.tv_nsec - entry->frame_start.tv_nsec) / 1000000.0;
+    static uint64_t frames;
+    static double total_ms;
+    ++frames;
+    total_ms += elapsed;
+    if (frames == 120u) {
+        double average = total_ms / 120.0;
+        fprintf(stderr, "gfx_vk frame: %.3f ms, %.1f FPS (120-frame average)\n",
+                average, average > 0.0 ? 1000.0 / average : 0.0);
+        frames = 0;
+        total_ms = 0.0;
+    }
+    if (entry->resize_pending || result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
+        entry->resize_pending = 0;
+        vkDeviceWaitIdle(entry->device);
+        return create_swapchain(entry);
+    }
+    return result == VK_SUCCESS ? 0 : EIO;
+}
+
+int gfx_shutdown(uint32_t handle)
+{
+    VkGfxEntry *entry = lookup(handle);
+    if (!entry)
+        return EINVAL;
+    vkDeviceWaitIdle(entry->device);
+    destroy_swapchain(entry);
+    if (entry->instance_map) vkUnmapMemory(entry->device, entry->instance_memory);
+    if (entry->instance_buffer) vkDestroyBuffer(entry->device, entry->instance_buffer, NULL);
+    if (entry->instance_memory) vkFreeMemory(entry->device, entry->instance_memory, NULL);
+    if (entry->vertex_module) vkDestroyShaderModule(entry->device, entry->vertex_module, NULL);
+    if (entry->fragment_module) vkDestroyShaderModule(entry->device, entry->fragment_module, NULL);
+    if (entry->frame_fence) vkDestroyFence(entry->device, entry->frame_fence, NULL);
+    if (entry->image_available) vkDestroySemaphore(entry->device, entry->image_available, NULL);
+    if (entry->render_finished) vkDestroySemaphore(entry->device, entry->render_finished, NULL);
+    if (entry->command_pool) vkDestroyCommandPool(entry->device, entry->command_pool, NULL);
+    if (entry->device) vkDestroyDevice(entry->device, NULL);
+    if (entry->surface) vkDestroySurfaceKHR(entry->instance, entry->surface, NULL);
+    if (entry->instance) vkDestroyInstance(entry->instance, NULL);
+    entry->active = 0;
+    entry->frame_active = 0;
+    entry->window = NULL;
+    if (entry->generation < UINT32_MAX)
+        ++entry->generation;
+    return 0;
+}
+
+#ifndef io_res
+extern Term io_res(Env, IoWork *, Term);
+extern void io_eff(uint32_t, Term (*)(Env, Term *, IoWork *));
+#endif
+#ifndef CID
+#define C_ID(x) 0
+#define CID C_ID
+#endif
+
+static Term vk_result(Env env, IoWork *work, Term value, int code)
+{
+    work->code = code;
+    work->text = NULL;
+    return io_res(env, work, value);
+}
+Term gfx_init_run(Env env, Term *args, IoWork *work)
+{
+    uint32_t handle = 0;
+    int code = gfx_init((uint32_t)args[0], &handle);
+    return vk_result(env, work, handle, code);
+}
+static void __attribute__((constructor)) gfx_init_use(void) { io_eff(CID(init), gfx_init_run); }
+Term gfx_begin_frame_run(Env env, Term *args, IoWork *work)
+{
+    float values[4];
+    for (int i = 0; i < 4; ++i) {
+        uint32_t bits = (uint32_t)args[i + 1];
+        memcpy(&values[i], &bits, sizeof(values[i]));
+    }
+    int code = gfx_begin_frame((uint32_t)args[0], values[0], values[1], values[2], values[3]);
+    return vk_result(env, work, 0, code);
+}
+static void __attribute__((constructor)) gfx_begin_frame_use(void) { io_eff(CID(begin_frame), gfx_begin_frame_run); }
+Term gfx_create_shader_run(Env env, Term *args, IoWork *work)
+{
+    uint64_t vs_length = 0, fs_length = 0;
+    char *vs = io_cstr(env, args[1], &vs_length);
+    char *fs = io_cstr(env, args[2], &fs_length);
+    if (!vs || !fs) {
+        free(vs);
+        free(fs);
+        return vk_result(env, work, 0, ENOMEM);
+    }
+    uint32_t shader = 0;
+    int code = gfx_create_shader((uint32_t)args[0], vs, fs, &shader);
+    free(vs);
+    free(fs);
+    return vk_result(env, work, shader, code);
+}
+static void __attribute__((constructor)) gfx_create_shader_use(void) { io_eff(CID(create_shader), gfx_create_shader_run); }
+Term gfx_bind_instance_buffer_run(Env env, Term *args, IoWork *work)
+{
+    uint32_t binding = 0;
+    int code = gfx_bind_instance_buffer((uint32_t)args[0], (uint32_t)args[1],
+                                        (uint32_t)args[2], &binding);
+    return vk_result(env, work, binding, code);
+}
+static void __attribute__((constructor)) gfx_bind_instance_buffer_use(void) { io_eff(CID(bind_instance_buffer), gfx_bind_instance_buffer_run); }
+Term gfx_draw_instanced_run(Env env, Term *args, IoWork *work)
+{
+    int code = gfx_draw_instanced((uint32_t)args[0], (uint32_t)args[1],
+                                  (uint32_t)args[2], (uint32_t)args[3]);
+    return vk_result(env, work, 0, code);
+}
+static void __attribute__((constructor)) gfx_draw_instanced_use(void) { io_eff(CID(draw_instanced), gfx_draw_instanced_run); }
+Term gfx_end_frame_run(Env env, Term *args, IoWork *work)
+{
+    int code = gfx_end_frame((uint32_t)args[0]);
+    return vk_result(env, work, 0, code);
+}
+static void __attribute__((constructor)) gfx_end_frame_use(void) { io_eff(CID(end_frame), gfx_end_frame_run); }
+Term gfx_shutdown_run(Env env, Term *args, IoWork *work)
+{
+    int code = gfx_shutdown((uint32_t)args[0]);
+    return vk_result(env, work, 0, code);
+}
+static void __attribute__((constructor)) gfx_shutdown_use(void) { io_eff(CID(shutdown), gfx_shutdown_run); }

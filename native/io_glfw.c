@@ -12,6 +12,10 @@ extern void io_eff(uint32_t cid, Term (*run)(Env, Term*, IoWork*));
 #define C_ID(x) 0
 #define CID C_ID
 #endif
+#ifndef GLFW_INCLUDE_VULKAN
+#define GLFW_INCLUDE_VULKAN
+#endif
+#include <vulkan/vulkan.h>
 #include <GLFW/glfw3.h>
 #include <errno.h>
 #include <stdint.h>
@@ -26,6 +30,19 @@ int io_glfw_init(uint32_t width,uint32_t height,uint32_t title_id,uint32_t* out_
   if(!w){glfwTerminate();return EIO;}
   windows[i].window=w;windows[i].last_time=glfwGetTime();windows[i].active=1;*out_handle=i+1;return 0;
  }
+ glfwTerminate();return ENOSPC;
+}
+int io_glfw_init_vk(uint32_t width,uint32_t height,uint32_t title_id,uint32_t* out_handle){
+ (void)title_id; if(!out_handle||!width||!height)return EINVAL;
+ if(!glfwInit())return EIO;
+ glfwWindowHint(GLFW_CLIENT_API,GLFW_NO_API);
+ for(uint32_t i=0;i<16;i++)if(!windows[i].active){
+  GLFWwindow*w=glfwCreateWindow((int)width,(int)height,"bend-mem Vulkan",NULL,NULL);
+  glfwDefaultWindowHints();
+  if(!w){glfwTerminate();return EIO;}
+  windows[i].window=w;windows[i].last_time=glfwGetTime();windows[i].active=1;*out_handle=i+1;return 0;
+ }
+ glfwDefaultWindowHints();
  glfwTerminate();return ENOSPC;
 }
 static IoWindow* io_window(uint32_t h){if(!h||h>16||!windows[h-1].active)return NULL;return &windows[h-1];}
@@ -44,6 +61,10 @@ int io_glfw_shutdown(uint32_t h){IoWindow*w=io_window(h);if(!w)return EINVAL;glf
 
 static int io_glfw_event_read(uint32_t h,uint32_t index,IoEvent*ev){IoWindow*w=io_window(h);if(!w||!ev)return EINVAL;return io_bus_read(&w->bus,index,ev);}
 static Term io_glfw_result(Env e,IoWork*w,Term value,int code){w->code=code;w->text=NULL;return io_res(e,w,value);}
+#ifdef CID(init_vk)
+Term io_init_vk_run(Env e,Term*f,IoWork*w){uint32_t h=0;int c=io_glfw_init_vk((uint32_t)f[0],(uint32_t)f[1],(uint32_t)f[2],&h);return io_glfw_result(e,w,(Term)h,c);}
+static void __attribute__((constructor)) io_init_vk_use(void){io_eff(CID(init_vk),io_init_vk_run);}
+#endif
 #ifdef CID(init)
 Term io_init_run(Env e,Term*f,IoWork*w){uint32_t h=0;int c=io_glfw_init((uint32_t)f[0],(uint32_t)f[1],(uint32_t)f[2],&h);return io_glfw_result(e,w,(Term)h,c);}
 static void __attribute__((constructor)) io_init_use(void){io_eff(CID(init),io_init_run);}

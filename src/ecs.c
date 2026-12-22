@@ -29,6 +29,7 @@ extern void io_eff(uint32_t cid, Term (*run)(Env, Term*, IoWork*));
 #define ECS_SNAPSHOT_SLOT_MASK ((1u << ECS_SNAPSHOT_SLOT_BITS) - 1u)
 #define ECS_SNAPSHOT_GENERATION_MAX (UINT32_MAX >> ECS_SNAPSHOT_SLOT_BITS)
 #define ECS_MAX_SNAPSHOTS 16u
+#define ECS_EVENT_CAPACITY 256u
 #define ECS_SNAPSHOT_MAGIC UINT32_C(0x45435353)
 #define ECS_SNAPSHOT_VERSION 1u
 
@@ -42,6 +43,7 @@ typedef struct EcsEntitySlot {
     uint64_t component_mask;
     uint8_t active;
     uint8_t retired;
+    uint64_t tag_mask;
 } EcsEntitySlot;
 
 typedef struct EcsWorld {
@@ -52,6 +54,15 @@ typedef struct EcsWorld {
 } EcsWorld;
 
 static EcsWorld ecs_worlds[ECS_MAX_WORLDS];
+
+typedef struct EcsEvent {
+    uint32_t kind;
+    uint32_t payload;
+} EcsEvent;
+
+static EcsEvent ecs_events[ECS_EVENT_CAPACITY];
+static uint32_t ecs_event_count;
+static uint32_t ecs_renderable_slots[ECS_ENTITY_CAPACITY];
 
 typedef struct EcsSnapshot {
     uint32_t magic;
@@ -161,6 +172,7 @@ Term ecs_flush_world_run(Env e, Term* f, IoWork* w)
         if (entity->active && entity->retired) {
             entity->active = 0;
             entity->component_mask = 0;
+            entity->tag_mask = 0;
             if (entity->generation == ECS_GENERATION_MAX) {
                 entity->retired = 1;
             } else {
@@ -213,6 +225,7 @@ Term ecs_spawn_run(Env e, Term* f, IoWork* w)
             entity->active = 1;
             entity->retired = 0;
             entity->component_mask = 0;
+            entity->tag_mask = 0;
             if (entity->generation == 0)
                 entity->generation = 1;
             return ecs_result(e, w, (Term)ecs_pack_handle(i, entity->generation), 0);
@@ -367,6 +380,106 @@ static void __attribute__((constructor)) ecs_query_next_use(void)
 {
     io_eff(CID(query_next), ecs_query_next_run);
 }
+
+#endif
+
+#ifdef CID(query_tags)
+Term ecs_query_tags_run(Env e, Term* f, IoWork* w)
+{
+    EcsWorld* world = NULL;
+    int code = ecs_lookup_world((uint32_t)f[0], &world);
+    if (code != 0)
+        return ecs_result(e, w, 0, code);
+    uint32_t start_slot = (uint32_t)f[1];
+    if (start_slot >= ECS_ENTITY_CAPACITY)
+        return ecs_result(e, w, (Term)UINT32_MAX, 0);
+    uint64_t required = ((uint64_t)(uint32_t)f[3] << 32) | (uint32_t)f[2];
+    uint64_t excluded = ((uint64_t)(uint32_t)f[5] << 32) | (uint32_t)f[4];
+    for (uint32_t i = start_slot; i < ECS_ENTITY_CAPACITY; ++i) {
+        EcsEntitySlot* entity = &world->entities[i];
+        if (entity->active && !entity->retired &&
+            (entity->tag_mask & required) == required &&
+            (entity->tag_mask & excluded) == 0)
+            return ecs_result(e, w, (Term)i, 0);
+    }
+    return ecs_result(e, w, (Term)UINT32_MAX, 0);
+}
+static void __attribute__((constructor)) ecs_query_tags_use(void)
+{
+    io_eff(CID(query_tags), ecs_query_tags_run);
+}
+#endif
+
+#ifdef CID(sort_renderables)
+Term ecs_sort_renderables_run(Env e, Term* f, IoWork* w)
+{
+    EcsWorld* world = NULL;
+    int code = ecs_lookup_world((uint32_t)f[0], &world);
+    if (code != 0)
+        return ecs_result(e, w, 0, code);
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < ECS_ENTITY_CAPACITY; ++i) {
+        EcsEntitySlot* entity = &world->entities[i];
+        if (entity->active && !entity->retired)
+            ecs_renderable_slots[count++] = i;
+    }
+    for (uint32_t i = 1; i < count; ++i) {
+        uint32_t slot = ecs_renderable_slots[i];
+        uint64_t mask = world->entities[slot].tag_mask;
+        uint32_t j = i;
+        while (j > 0) {
+            uint32_t prev = ecs_renderable_slots[j - 1u];
+            uint64_t prev_mask = world->entities[prev].tag_mask;
+            if (prev_mask < mask || (prev_mask == mask && prev < slot))
+                break;
+            ecs_renderable_slots[j] = prev;
+            --j;
+        }
+        ecs_renderable_slots[j] = slot;
+    }
+    return ecs_result(e, w, (Term)count, 0);
+}
+static void __attribute__((constructor)) ecs_sort_renderables_use(void)
+{
+    io_eff(CID(sort_renderables), ecs_sort_renderables_run);
+}
+#endif
+
+#ifdef CID(emit_event)
+Term ecs_emit_event_run(Env e, Term* f, IoWork* w)
+{
+    EcsWorld* world = NULL;
+    int code = ecs_lookup_world((uint32_t)f[0], &world);
+    if (code != 0)
+        return ecs_result(e, w, 0, code);
+    if (ecs_event_count >= ECS_EVENT_CAPACITY)
+        return ecs_result(e, w, 0, ENOSPC);
+    ecs_events[ecs_event_count].kind = (uint32_t)f[1];
+    ecs_events[ecs_event_count].payload = (uint32_t)f[2];
+    ecs_event_count += 1u;
+    return ecs_result(e, w, 1, 0);
+}
+static void __attribute__((constructor)) ecs_emit_event_use(void)
+{
+    io_eff(CID(emit_event), ecs_emit_event_run);
+}
+#endif
+
+#ifdef CID(read_events)
+Term ecs_read_events_run(Env e, Term* f, IoWork* w)
+{
+    uint32_t index = (uint32_t)f[0];
+    if (index >= ecs_event_count)
+        return ecs_result(e, w, (Term)UINT32_MAX, 0);
+    uint32_t payload = ecs_events[index].payload;
+    if ((uint32_t)f[1] != 0)
+        ecs_event_count = 0;
+    return ecs_result(e, w, (Term)payload, 0);
+}
+static void __attribute__((constructor)) ecs_read_events_use(void)
+{
+    io_eff(CID(read_events), ecs_read_events_run);
+}
 #endif
 
 #ifdef CID(world_snapshot)
@@ -415,6 +528,7 @@ Term ecs_world_restore_run(Env e, Term* f, IoWork* w)
     if (code != 0 || snapshot->world_id != (world_handle & ECS_SLOT_MASK) || snapshot->world_generation != world->generation)
         return ecs_result(e, w, 0, EINVAL);
     memcpy(world->entities, snapshot->entities, sizeof(EcsEntitySlot) * ECS_ENTITY_CAPACITY);
+    ecs_event_count = 0;
     return ecs_result(e, w, term_pak(CID(Unit), 0), 0);
 }
 static void __attribute__((constructor)) ecs_world_restore_use(void) { io_eff(CID(world_restore), ecs_world_restore_run); }

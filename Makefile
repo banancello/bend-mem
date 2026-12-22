@@ -2,9 +2,10 @@ CC = clang
 CFLAGS ?= -std=c11 -Wall -Wextra -Werror -O2
 BEND ?= bend
 BEND_CFLAGS ?= -std=c11 -O2
+GLSLANG ?= glslangValidator
 NATIVE_LIBS ?= -lpthread -lm
 
-.PHONY: all clean test bench example-ecs example-gfx io-glfw gfx-gl
+.PHONY: all clean test bench example-ecs example-gfx io-glfw gfx-gl gfx-vk
 
 all: build/mem_sys.o build/mem_handle.o build/ecs.o
 
@@ -48,6 +49,19 @@ io-glfw: build/io_glfw.o build/io_bus.o
 build/gfx_ecs_demo: examples/gfx_ecs_demo.bend src/ecs.bend src/ecs.c src/buffer.bend src/buffer.c src/arena.bend src/arena.c src/io.bend src/gfx.bend native/gfx_gl.c native/gfx_gl_api.h native/io_glfw.c native/io_bus.c native/mem_handle.c native/mem_sys.c examples/gfx_ecs.vert examples/gfx_ecs.frag | build
 	$(BEND) examples/gfx_ecs_demo.bend -o build/gfx_ecs_demo.c
 	$(CC) $(BEND_CFLAGS) -D_GNU_SOURCE -DGL_GLEXT_PROTOTYPES -I native -include native/gfx_gl_api.h build/gfx_ecs_demo.c native/io_bus.c native/mem_handle.c native/mem_sys.c -lglfw -lGL -ldl -lpthread -lm -o $@
+
+
+build/gfx_ecs_vk.vert.spv: examples/gfx_ecs_vk.vert | build
+	$(GLSLANG) -V --target-env vulkan1.0 $< -o $@
+
+build/gfx_ecs_vk.frag.spv: examples/gfx_ecs_vk.frag | build
+	$(GLSLANG) -V --target-env vulkan1.0 $< -o $@
+
+build/gfx_ecs_demo_vk: examples/gfx_ecs_demo_vk.bend build/gfx_ecs_vk.vert.spv build/gfx_ecs_vk.frag.spv src/gfx_vk.bend src/ecs.bend src/ecs.c src/buffer.bend src/buffer.c src/arena.bend src/arena.c src/io.bend native/gfx_vk.c native/gfx.h native/buffer_bridge.h native/io_glfw.c native/io_bus.c native/mem_handle.c native/mem_sys.c | build
+	$(BEND) examples/gfx_ecs_demo_vk.bend -o build/gfx_ecs_demo_vk.c
+	$(CC) $(BEND_CFLAGS) -I native build/gfx_ecs_demo_vk.c native/io_bus.c native/mem_handle.c native/mem_sys.c -lglfw -lvulkan -ldl -lpthread -lm -o $@
+
+gfx-vk: build/gfx_ecs_demo_vk
 
 example-gfx: build/gfx_ecs_demo
 	./build/gfx_ecs_demo

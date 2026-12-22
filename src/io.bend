@@ -3,6 +3,9 @@ import Base
 def init(width: U32, height: U32, title_id: U32) -> IO(Result<&1, &1, U32 & String, U32>):
   import "../native/io_glfw.c"
 
+def init_vk(width: U32, height: U32, title_id: U32) -> IO(Result<&1, &1, U32 & String, U32>):
+  import "../native/io_glfw.c"
+
 def poll(window: U32, arena: U32) -> IO(Result<&1, &1, U32 & String, U32>):
   import "../native/io_glfw.c"
 
