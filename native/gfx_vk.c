@@ -147,9 +147,9 @@ int gfx_init(uint32_t window, uint32_t *out)
         VkGfxEntry *entry = &vk_gfx_entries[i];
         if (entry->active)
             continue;
-        if (entry->generation == 0)
-            entry->generation = 1;
-        memset(&entry->instance, 0, sizeof(*entry) - offsetof(VkGfxEntry, instance));
+        uint32_t generation = entry->generation == 0 ? 1u : entry->generation;
+        memset(entry, 0, sizeof(*entry));
+        entry->generation = generation;
         entry->window = native_window;
         int error = vk_gfx_create_device(entry);
         if (error != 0) {
