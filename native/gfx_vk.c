@@ -5,6 +5,8 @@
 #include <vulkan/vulkan.h>
 #include <errno.h>
 #include <stdint.h>
+#include <stddef.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -13,6 +15,7 @@
 typedef uintptr_t Term;
 typedef void *Env;
 typedef struct IoWork { int code; const char *text; } IoWork;
+extern char *io_cstr(Env, Term, uint64_t *);
 #endif
 
 #define VK_GFX_CAPACITY 16u
