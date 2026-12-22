@@ -323,6 +323,19 @@ static int create_swapchain(VkGfxEntry *entry)
     uint32_t image_count = caps.minImageCount + 1u;
     if (caps.maxImageCount && image_count > caps.maxImageCount)
         image_count = caps.maxImageCount;
+    VkCompositeAlphaFlagBitsKHR composite_alpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+    if (!(caps.supportedCompositeAlpha & composite_alpha)) {
+        const VkCompositeAlphaFlagBitsKHR choices[] = {
+            VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,
+            VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR,
+            VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR
+        };
+        for (uint32_t i = 0; i < 3; ++i)
+            if (caps.supportedCompositeAlpha & choices[i]) {
+                composite_alpha = choices[i];
+                break;
+            }
+    }
     VkSwapchainCreateInfoKHR swap_info = {
         .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
         .surface = entry->surface,
@@ -334,9 +347,7 @@ static int create_swapchain(VkGfxEntry *entry)
         .imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
         .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE,
         .preTransform = caps.currentTransform,
-        .compositeAlpha = (caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR)
-                            ? VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR
-                            : VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR,
+        .compositeAlpha = composite_alpha,
         .presentMode = VK_PRESENT_MODE_FIFO_KHR,
         .clipped = VK_TRUE,
         .oldSwapchain = entry->swapchain
