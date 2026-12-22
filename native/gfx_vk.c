@@ -56,6 +56,7 @@ typedef struct VkGfxEntry {
     uint32_t generation;
     struct timespec frame_start;
     int frame_active;
+    int resize_pending;
     int active;
 } VkGfxEntry;
 
@@ -769,6 +770,7 @@ int gfx_begin_frame(uint32_t handle, float r, float g, float b, float a)
     if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
         return EIO;
     entry->current_image = image_index;
+    entry->resize_pending = result == VK_SUBOPTIMAL_KHR;
     if (entry->instance_map && entry->instance_size && entry->source_buffer) {
         void *source = NULL;
         size_t source_size = 0;
@@ -875,7 +877,8 @@ int gfx_end_frame(uint32_t handle)
         frames = 0;
         total_ms = 0.0;
     }
-    if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
+    if (entry->resize_pending || result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
+        entry->resize_pending = 0;
         vkDeviceWaitIdle(entry->device);
         return create_swapchain(entry);
     }
