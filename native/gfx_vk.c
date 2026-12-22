@@ -2,8 +2,8 @@
 #include "gfx.h"
 #include "io_glfw_bridge.h"
 #include "buffer_bridge.h"
-#include <GLFW/glfw3.h>
 #include <vulkan/vulkan.h>
+#include <GLFW/glfw3.h>
 #include <errno.h>
 #include <stdint.h>
 #include <stddef.h>
@@ -792,7 +792,7 @@ int gfx_begin_frame(uint32_t handle, float r, float g, float b, float a)
 int gfx_draw_instanced(uint32_t handle, uint32_t shader, uint32_t buffer, uint32_t count)
 {
     VkGfxEntry *entry = lookup(handle);
-    if (!entry || !entry->frame_active || shader != handle || buffer == 0 ||
+    if (!entry || !entry->frame_active || shader != handle || buffer != entry->source_buffer ||
         !entry->pipeline || !entry->instance_buffer || count > UINT32_MAX / 64u ||
         (size_t)count * 64u > entry->instance_size)
         return EINVAL;
