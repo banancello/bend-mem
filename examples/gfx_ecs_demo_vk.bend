@@ -148,7 +148,7 @@ def main() -> IO(Unit):
     transient_slot3: U32 <- IO.try(U32, Ecs.attach(world3, transient3, 3))
     transient_slot4: U32 <- IO.try(U32, Ecs.attach(world4, transient4, 3))
     IO.print("five worlds seeded; transient slots " ++ U32.show(transient_slot0) ++ "," ++ U32.show(transient_slot1) ++ "," ++ U32.show(transient_slot2) ++ "," ++ U32.show(transient_slot3) ++ "," ++ U32.show(transient_slot4))
-    +window: U32 <- IO.try(U32, Io.init(1280, 720, 0))
+    +window: U32 <- IO.try(U32, Io.init_vk(1280, 720, 0))
     +arena: U32 <- IO.try(U32, Arena.create(1048576))
     +gfx: U32 <- IO.try(U32, Gfx.init(window))
     +shader: U32 <- IO.try(U32, Gfx.create_shader(gfx, "examples/gfx_ecs_vk.vert.spv", "examples/gfx_ecs_vk.frag.spv"))
