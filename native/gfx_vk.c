@@ -52,6 +52,7 @@ typedef struct VkGfxEntry {
     void *instance_map;
     size_t instance_size;
     uint32_t instance_stride;
+    uint32_t source_buffer;
     uint32_t generation;
     struct timespec frame_start;
     int frame_active;
@@ -726,6 +727,7 @@ int gfx_bind_instance_buffer(uint32_t handle, uint32_t buffer, uint32_t stride, 
     memcpy(entry->instance_map, source, size);
     entry->instance_size = size;
     entry->instance_stride = stride;
+    entry->source_buffer = buffer;
     *out = buffer;
     return 0;
 }
@@ -756,12 +758,14 @@ int gfx_begin_frame(uint32_t handle, float r, float g, float b, float a)
     if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
         return EIO;
     entry->current_image = image_index;
-    if (entry->instance_map && entry->instance_size) {
+    if (entry->instance_map && entry->instance_size && entry->source_buffer) {
         void *source = NULL;
         size_t source_size = 0;
         uint32_t source_stride = 0;
-        if (bend_buffer_view((uint32_t)0, &source, &source_size, &source_stride) == 0)
-            memcpy(entry->instance_map, source, 0);
+        if (bend_buffer_view(entry->source_buffer, &source, &source_size, &source_stride) != 0 ||
+            source_size != entry->instance_size || source_stride != entry->instance_stride)
+            return EINVAL;
+        memcpy(entry->instance_map, source, source_size);
     }
     vkResetFences(entry->device, 1, &entry->frame_fence);
     vkResetCommandBuffer(entry->command_buffer, 0);
