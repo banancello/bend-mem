@@ -57,7 +57,7 @@ build/gfx_ecs_vk.vert.spv: examples/gfx_ecs_vk.vert | build
 build/gfx_ecs_vk.frag.spv: examples/gfx_ecs_vk.frag | build
 	$(GLSLANG) -V --target-env vulkan1.0 $< -o $@
 
-build/gfx_ecs_demo_vk: examples/gfx_ecs_demo_vk.bend examples/gfx_ecs_vk.vert.spv examples/gfx_ecs_vk.frag.spv src/gfx_vk.bend src/ecs.bend src/ecs.c src/buffer.bend src/buffer.c src/arena.bend src/arena.c src/io.bend native/gfx_vk.c native/gfx.h native/io_glfw.c native/io_bus.c native/mem_handle.c native/mem_sys.c | build
+build/gfx_ecs_demo_vk: examples/gfx_ecs_demo_vk.bend examples/gfx_ecs_vk.vert.spv examples/gfx_ecs_vk.frag.spv src/gfx_vk.bend src/ecs.bend src/ecs.c src/buffer.bend src/buffer.c src/arena.bend src/arena.c src/io.bend native/gfx_vk.c native/gfx.h native/buffer_bridge.h native/io_glfw.c native/io_bus.c native/mem_handle.c native/mem_sys.c | build
 	$(BEND) examples/gfx_ecs_demo_vk.bend -o build/gfx_ecs_demo_vk.c
 	$(CC) $(BEND_CFLAGS) -I native build/gfx_ecs_demo_vk.c native/io_bus.c native/mem_handle.c native/mem_sys.c -lglfw -lvulkan -ldl -lpthread -lm -o $@
 
