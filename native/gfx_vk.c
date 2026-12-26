@@ -1000,6 +1000,10 @@ Term gfx_draw_rect_run(Env e, Term *f, IoWork *w) {
 }
 static void __attribute__((constructor)) gfx_draw_rect_use(void) { io_eff(CID(draw_rect), gfx_draw_rect_run); }
 
+#if defined(CID____src_gfx_draw_rect)
+static void __attribute__((constructor)) gfx_draw_rect_mangled_use(void) { io_eff(CID____src_gfx_draw_rect, gfx_draw_rect_run); }
+#endif
+
 Term gfx_draw_text_run(Env e, Term *f, IoWork *w) {
     uint64_t len = 0;
     char *txt = io_cstr(e, f[3], &len);
@@ -1010,6 +1014,10 @@ Term gfx_draw_text_run(Env e, Term *f, IoWork *w) {
     return result(e, w, 0, c);
 }
 static void __attribute__((constructor)) gfx_draw_text_use(void) { io_eff(CID(draw_text), gfx_draw_text_run); }
+
+#if defined(CID____src_gfx_draw_text)
+static void __attribute__((constructor)) gfx_draw_text_mangled_use(void) { io_eff(CID____src_gfx_draw_text, gfx_draw_text_run); }
+#endif
 
 static void vk_cmd_barrier_compute_to_draw(VkCommandBuffer cmd)
 {
