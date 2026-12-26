@@ -56,3 +56,8 @@ def emit_event(world: U32, kind: U32, payload: U32) -> IO(Result<&1, &1, U32 & S
 
 def read_events(index: U32, clear_after: U32) -> IO(Result<&1, &1, U32 & String, U32>):
   import "./ecs.c"
+def snapshot_save(world: U32, path_handle: U32) -> IO(Result<&1, &1, U32 & String, U32>):
+  import "./ecs.c"
+
+def snapshot_load(world: U32, path_handle: U32) -> IO(Result<&1, &1, U32 & String, U32>):
+  import "./ecs.c"

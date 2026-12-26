@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include "mem_handle.h"
 
 #include <errno.h>
@@ -575,4 +576,128 @@ Term ecs_snapshot_destroy_run(Env e, Term* f, IoWork* w)
     return ecs_result(e, w, term_pak(CID(Unit), 0), 0);
 }
 static void __attribute__((constructor)) ecs_snapshot_destroy_use(void) { io_eff(CID(snapshot_destroy), ecs_snapshot_destroy_run); }
+#endif
+#ifndef ECS_SNAPSHOT_MAGIC
+#define ECS_SNAPSHOT_MAGIC 0x45435353u
+#define ECS_SNAPSHOT_VERSION 1u
+#endif
+
+typedef struct EcsSnapshotHeader {
+    uint32_t magic;
+    uint32_t version;
+    uint32_t world_generation;
+    uint32_t entity_capacity;
+    uint32_t crc32;
+} EcsSnapshotHeader;
+
+static uint32_t ecs_crc32_update(uint32_t crc, const void* data, size_t len)
+{
+    const uint8_t* bytes = (const uint8_t*)data;
+    crc = ~crc;
+    for (size_t i = 0; i < len; ++i) {
+        crc ^= bytes[i];
+        for (int b = 0; b < 8; ++b) {
+            uint32_t mask = (uint32_t)-(int32_t)(crc & 1u);
+            crc = (crc >> 1) ^ (0xEDB88320u & mask);
+        }
+    }
+    return ~crc;
+}
+
+static uint32_t ecs_snapshot_compute_crc(const EcsSnapshotHeader* hdr, const EcsEntitySlot* slots)
+{
+    EcsSnapshotHeader copy = *hdr;
+    copy.crc32 = 0u;
+    uint32_t crc = ecs_crc32_update(0u, &copy, sizeof(copy));
+    crc = ecs_crc32_update(crc, slots, sizeof(EcsEntitySlot) * ECS_ENTITY_CAPACITY);
+    return crc;
+}
+
+#ifdef CID(snapshot_save)
+Term ecs_snapshot_save_run(Env e, Term* f, IoWork* w)
+{
+    EcsWorld* world = NULL;
+    int code = ecs_lookup_world((uint32_t)f[0], &world);
+    if (code != 0 || !world || !world->entities)
+        return ecs_result(e, w, 0, code != 0 ? code : EINVAL);
+
+    char path[256];
+    snprintf(path, sizeof(path), "build/ecs_snap_%u.bin", (uint32_t)f[1]);
+
+    FILE* fp = fopen(path, "wb");
+    if (!fp)
+        return ecs_result(e, w, 0, errno ? errno : EIO);
+
+    EcsSnapshotHeader hdr;
+    hdr.magic = ECS_SNAPSHOT_MAGIC;
+    hdr.version = ECS_SNAPSHOT_VERSION;
+    hdr.world_generation = world->generation;
+    hdr.entity_capacity = ECS_ENTITY_CAPACITY;
+    hdr.crc32 = ecs_snapshot_compute_crc(&hdr, world->entities);
+
+    size_t n_hdr = fwrite(&hdr, 1, sizeof(hdr), fp);
+    size_t n_slots = fwrite(world->entities, sizeof(EcsEntitySlot), ECS_ENTITY_CAPACITY, fp);
+    int close_rc = fclose(fp);
+
+    if (n_hdr != sizeof(hdr) || n_slots != ECS_ENTITY_CAPACITY || close_rc != 0)
+        return ecs_result(e, w, 0, EIO);
+
+    return ecs_result(e, w, (Term)(n_hdr + n_slots * sizeof(EcsEntitySlot)), 0);
+}
+static void __attribute__((constructor)) ecs_snapshot_save_use(void)
+{
+    io_eff(CID(snapshot_save), ecs_snapshot_save_run);
+}
+#endif
+
+#ifdef CID(snapshot_load)
+Term ecs_snapshot_load_run(Env e, Term* f, IoWork* w)
+{
+    EcsWorld* world = NULL;
+    int code = ecs_lookup_world((uint32_t)f[0], &world);
+    if (code != 0 || !world || !world->entities)
+        return ecs_result(e, w, 0, code != 0 ? code : EINVAL);
+
+    char path[256];
+    snprintf(path, sizeof(path), "build/ecs_snap_%u.bin", (uint32_t)f[1]);
+
+    FILE* fp = fopen(path, "rb");
+    if (!fp)
+        return ecs_result(e, w, 0, errno ? errno : EIO);
+
+    EcsSnapshotHeader hdr;
+    EcsEntitySlot* slots = malloc(sizeof(EcsEntitySlot) * ECS_ENTITY_CAPACITY);
+    if (!slots) {
+        fclose(fp);
+        return ecs_result(e, w, 0, ENOMEM);
+    }
+
+    size_t n_hdr = fread(&hdr, 1, sizeof(hdr), fp);
+    size_t n_slots = fread(slots, sizeof(EcsEntitySlot), ECS_ENTITY_CAPACITY, fp);
+    fclose(fp);
+
+    if (n_hdr != sizeof(hdr) || n_slots != ECS_ENTITY_CAPACITY) {
+        free(slots);
+        return ecs_result(e, w, 0, EIO);
+    }
+    if (hdr.magic != ECS_SNAPSHOT_MAGIC ||
+        hdr.version != ECS_SNAPSHOT_VERSION ||
+        hdr.entity_capacity != ECS_ENTITY_CAPACITY ||
+        hdr.world_generation != world->generation) {
+        free(slots);
+        return ecs_result(e, w, 0, EINVAL);
+    }
+    if (ecs_snapshot_compute_crc(&hdr, slots) != hdr.crc32) {
+        free(slots);
+        return ecs_result(e, w, 0, EBADMSG);
+    }
+
+    memcpy(world->entities, slots, sizeof(EcsEntitySlot) * ECS_ENTITY_CAPACITY);
+    free(slots);
+    return ecs_result(e, w, (Term)n_slots, 0);
+}
+static void __attribute__((constructor)) ecs_snapshot_load_use(void)
+{
+    io_eff(CID(snapshot_load), ecs_snapshot_load_run);
+}
 #endif
