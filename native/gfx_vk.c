@@ -1044,18 +1044,295 @@ static void vk_cmd_barrier_compute_to_draw(VkCommandBuffer cmd)
     );
 }
 
+#define GFX_VK_MAX_COMPUTE_PIPELINES 16u
+#define GFX_VK_MAX_COMPUTE_BINDINGS 4u
+
+typedef struct GfxVkComputeSlot {
+    int in_use;
+    VkDevice device;
+    VkDescriptorSetLayout desc_layout;
+    VkPipelineLayout pipe_layout;
+    VkPipeline pipeline;
+    VkDescriptorPool desc_pool;
+    VkDescriptorSet desc_set;
+    VkBuffer buffers[GFX_VK_MAX_COMPUTE_BINDINGS];
+    VkDeviceMemory owned_mem[GFX_VK_MAX_COMPUTE_BINDINGS];
+    uint8_t owned[GFX_VK_MAX_COMPUTE_BINDINGS];
+    VkDeviceSize sizes[GFX_VK_MAX_COMPUTE_BINDINGS];
+    uint8_t bound[GFX_VK_MAX_COMPUTE_BINDINGS];
+} GfxVkComputeSlot;
+
+static GfxVkComputeSlot g_vk_compute[GFX_VK_MAX_COMPUTE_PIPELINES];
+
+static int gfx_vk_alloc_ssbo(VkGfxEntry *entry, VkDeviceSize size, VkBuffer *out_buf, VkDeviceMemory *out_mem)
+{
+    VkBufferCreateInfo binfo = {
+        .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+        .size = size,
+        .usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
+        .sharingMode = VK_SHARING_MODE_EXCLUSIVE
+    };
+    VkBuffer buf = VK_NULL_HANDLE;
+    if (vkCreateBuffer(entry->device, &binfo, NULL, &buf) != VK_SUCCESS) return EIO;
+
+    VkMemoryRequirements req;
+    vkGetBufferMemoryRequirements(entry->device, buf, &req);
+    uint32_t type_idx = memory_type(entry, req.memoryTypeBits,
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    if (type_idx == UINT32_MAX) {
+        vkDestroyBuffer(entry->device, buf, NULL);
+        return ENOMEM;
+    }
+
+    VkMemoryAllocateInfo ainfo = {
+        .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
+        .allocationSize = req.size,
+        .memoryTypeIndex = type_idx
+    };
+    VkDeviceMemory mem = VK_NULL_HANDLE;
+    if (vkAllocateMemory(entry->device, &ainfo, NULL, &mem) != VK_SUCCESS) {
+        vkDestroyBuffer(entry->device, buf, NULL);
+        return ENOMEM;
+    }
+    if (vkBindBufferMemory(entry->device, buf, mem, 0) != VK_SUCCESS) {
+        vkFreeMemory(entry->device, mem, NULL);
+        vkDestroyBuffer(entry->device, buf, NULL);
+        return EIO;
+    }
+    *out_buf = buf;
+    *out_mem = mem;
+    return 0;
+}
+
 int gfx_create_compute_pipeline(uint32_t gfx, const char *spirv_path, uint32_t *out) {
-    (void)gfx; (void)spirv_path;
     if (out) *out = 0u;
-    return ENOSYS;
+    if (!gfx || !spirv_path || !out) return EINVAL;
+    VkGfxEntry *entry = lookup(gfx);
+    if (!entry || entry->device == VK_NULL_HANDLE) return EINVAL;
+
+    uint32_t slot_idx = 0u;
+    int found = 0;
+    for (uint32_t i = 0; i < GFX_VK_MAX_COMPUTE_PIPELINES; ++i) {
+        if (!g_vk_compute[i].in_use) { slot_idx = i; found = 1; break; }
+    }
+    if (!found) return ENOMEM;
+
+    uint32_t *code = NULL;
+    size_t code_size = 0;
+    int rc = read_spirv(spirv_path, &code, &code_size);
+    if (rc != 0) return rc;
+
+    VkShaderModuleCreateInfo mod_info = {
+        .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
+        .codeSize = code_size,
+        .pCode = code
+    };
+    VkShaderModule shader = VK_NULL_HANDLE;
+    VkResult vr = vkCreateShaderModule(entry->device, &mod_info, NULL, &shader);
+    free(code);
+    if (vr != VK_SUCCESS) return EIO;
+
+    VkDescriptorSetLayoutBinding bindings[GFX_VK_MAX_COMPUTE_BINDINGS];
+    for (uint32_t i = 0; i < GFX_VK_MAX_COMPUTE_BINDINGS; ++i) {
+        bindings[i].binding = i;
+        bindings[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        bindings[i].descriptorCount = 1;
+        bindings[i].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+        bindings[i].pImmutableSamplers = NULL;
+    }
+    VkDescriptorSetLayoutCreateInfo dsl_info = {
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+        .bindingCount = GFX_VK_MAX_COMPUTE_BINDINGS,
+        .pBindings = bindings
+    };
+    GfxVkComputeSlot *slot = &g_vk_compute[slot_idx];
+    memset(slot, 0, sizeof(*slot));
+    slot->device = entry->device;
+
+    if (vkCreateDescriptorSetLayout(entry->device, &dsl_info, NULL, &slot->desc_layout) != VK_SUCCESS) {
+        vkDestroyShaderModule(entry->device, shader, NULL);
+        return EIO;
+    }
+    VkPipelineLayoutCreateInfo pl_info = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+        .setLayoutCount = 1,
+        .pSetLayouts = &slot->desc_layout
+    };
+    if (vkCreatePipelineLayout(entry->device, &pl_info, NULL, &slot->pipe_layout) != VK_SUCCESS) {
+        vkDestroyDescriptorSetLayout(entry->device, slot->desc_layout, NULL);
+        vkDestroyShaderModule(entry->device, shader, NULL);
+        return EIO;
+    }
+    VkComputePipelineCreateInfo cp_info = {
+        .sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
+        .stage = {
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+            .stage = VK_SHADER_STAGE_COMPUTE_BIT,
+            .module = shader,
+            .pName = "main"
+        },
+        .layout = slot->pipe_layout
+    };
+    vr = vkCreateComputePipelines(entry->device, VK_NULL_HANDLE, 1, &cp_info, NULL, &slot->pipeline);
+    vkDestroyShaderModule(entry->device, shader, NULL);
+    if (vr != VK_SUCCESS) {
+        vkDestroyPipelineLayout(entry->device, slot->pipe_layout, NULL);
+        vkDestroyDescriptorSetLayout(entry->device, slot->desc_layout, NULL);
+        return EIO;
+    }
+
+    VkDescriptorPoolSize pool_size = {
+        .type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+        .descriptorCount = GFX_VK_MAX_COMPUTE_BINDINGS
+    };
+    VkDescriptorPoolCreateInfo pool_info = {
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+        .maxSets = 1,
+        .poolSizeCount = 1,
+        .pPoolSizes = &pool_size
+    };
+    if (vkCreateDescriptorPool(entry->device, &pool_info, NULL, &slot->desc_pool) != VK_SUCCESS) {
+        vkDestroyPipeline(entry->device, slot->pipeline, NULL);
+        vkDestroyPipelineLayout(entry->device, slot->pipe_layout, NULL);
+        vkDestroyDescriptorSetLayout(entry->device, slot->desc_layout, NULL);
+        return EIO;
+    }
+    VkDescriptorSetAllocateInfo alloc_info = {
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+        .descriptorPool = slot->desc_pool,
+        .descriptorSetCount = 1,
+        .pSetLayouts = &slot->desc_layout
+    };
+    if (vkAllocateDescriptorSets(entry->device, &alloc_info, &slot->desc_set) != VK_SUCCESS) {
+        vkDestroyDescriptorPool(entry->device, slot->desc_pool, NULL);
+        vkDestroyPipeline(entry->device, slot->pipeline, NULL);
+        vkDestroyPipelineLayout(entry->device, slot->pipe_layout, NULL);
+        vkDestroyDescriptorSetLayout(entry->device, slot->desc_layout, NULL);
+        return EIO;
+    }
+
+    slot->in_use = 1;
+    *out = slot_idx + 1u;
+    return 0;
 }
+
 int gfx_bind_compute_buffer(uint32_t gfx, uint32_t pipeline, uint32_t binding, uint32_t buffer) {
-    (void)gfx; (void)pipeline; (void)binding; (void)buffer;
-    return ENOSYS;
+    if (!gfx || !pipeline || pipeline > GFX_VK_MAX_COMPUTE_PIPELINES || !buffer) return EINVAL;
+    if (binding >= GFX_VK_MAX_COMPUTE_BINDINGS) return EINVAL;
+    VkGfxEntry *entry = lookup(gfx);
+    GfxVkComputeSlot *slot = &g_vk_compute[pipeline - 1u];
+    if (!entry || !slot->in_use || slot->device != entry->device) return EINVAL;
+
+    void *host_ptr = NULL;
+    size_t host_size = 0;
+    uint32_t host_stride = 0;
+    if (bend_buffer_view(buffer, &host_ptr, &host_size, &host_stride) != 0 || host_size == 0) {
+        return EINVAL;
+    }
+    VkDeviceSize size = (VkDeviceSize)host_size;
+    VkBuffer vk_buf = VK_NULL_HANDLE;
+
+    if (entry->source_buffer == buffer && entry->instance_buffer != VK_NULL_HANDLE && entry->instance_size >= size) {
+        if (slot->owned[binding] && slot->buffers[binding] != VK_NULL_HANDLE) {
+            vkDestroyBuffer(entry->device, slot->buffers[binding], NULL);
+            vkFreeMemory(entry->device, slot->owned_mem[binding], NULL);
+            slot->owned[binding] = 0u;
+            slot->owned_mem[binding] = VK_NULL_HANDLE;
+        }
+        vk_buf = entry->instance_buffer;
+    } else {
+        if (!slot->owned[binding] || slot->sizes[binding] < size) {
+            if (slot->owned[binding] && slot->buffers[binding] != VK_NULL_HANDLE) {
+                vkDestroyBuffer(entry->device, slot->buffers[binding], NULL);
+                vkFreeMemory(entry->device, slot->owned_mem[binding], NULL);
+            }
+            VkBuffer new_buf = VK_NULL_HANDLE;
+            VkDeviceMemory new_mem = VK_NULL_HANDLE;
+            int rc = gfx_vk_alloc_ssbo(entry, size, &new_buf, &new_mem);
+            if (rc != 0) return rc;
+            slot->buffers[binding] = new_buf;
+            slot->owned_mem[binding] = new_mem;
+            slot->owned[binding] = 1u;
+        }
+        vk_buf = slot->buffers[binding];
+        if (host_ptr) {
+            void *mapped = NULL;
+            if (vkMapMemory(entry->device, slot->owned_mem[binding], 0, size, 0, &mapped) == VK_SUCCESS) {
+                memcpy(mapped, host_ptr, host_size);
+                vkUnmapMemory(entry->device, slot->owned_mem[binding]);
+            }
+        }
+    }
+
+    slot->buffers[binding] = vk_buf;
+    slot->sizes[binding] = size;
+    slot->bound[binding] = 1u;
+
+    VkDescriptorBufferInfo buf_info = {
+        .buffer = vk_buf,
+        .offset = 0,
+        .range = size
+    };
+    VkWriteDescriptorSet write = {
+        .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+        .dstSet = slot->desc_set,
+        .dstBinding = binding,
+        .descriptorCount = 1,
+        .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+        .pBufferInfo = &buf_info
+    };
+    vkUpdateDescriptorSets(entry->device, 1, &write, 0, NULL);
+    return 0;
 }
+
 int gfx_dispatch_compute(uint32_t gfx, uint32_t pipeline, uint32_t gx, uint32_t gy, uint32_t gz) {
-    (void)gfx; (void)pipeline; (void)gx; (void)gy; (void)gz;
-    return ENOSYS;
+    if (!gfx || !pipeline || pipeline > GFX_VK_MAX_COMPUTE_PIPELINES) return EINVAL;
+    if (gx == 0u || gy == 0u || gz == 0u) return EINVAL;
+    VkGfxEntry *entry = lookup(gfx);
+    GfxVkComputeSlot *slot = &g_vk_compute[pipeline - 1u];
+    if (!entry || !slot->in_use || slot->device != entry->device) return EINVAL;
+    if (entry->frame_active) return EBUSY;
+    if (entry->command_pool == VK_NULL_HANDLE || entry->queue == VK_NULL_HANDLE) return EINVAL;
+
+    VkCommandBufferAllocateInfo cb_info = {
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+        .commandPool = entry->command_pool,
+        .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+        .commandBufferCount = 1
+    };
+    VkCommandBuffer cmd = VK_NULL_HANDLE;
+    if (vkAllocateCommandBuffers(entry->device, &cb_info, &cmd) != VK_SUCCESS) return EIO;
+
+    VkCommandBufferBeginInfo begin_info = {
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+        .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT
+    };
+    if (vkBeginCommandBuffer(cmd, &begin_info) != VK_SUCCESS) {
+        vkFreeCommandBuffers(entry->device, entry->command_pool, 1, &cmd);
+        return EIO;
+    }
+
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, slot->pipeline);
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, slot->pipe_layout, 0, 1, &slot->desc_set, 0, NULL);
+    vkCmdDispatch(cmd, gx, gy, gz);
+    vk_cmd_barrier_compute_to_draw(cmd);
+
+    if (vkEndCommandBuffer(cmd) != VK_SUCCESS) {
+        vkFreeCommandBuffers(entry->device, entry->command_pool, 1, &cmd);
+        return EIO;
+    }
+
+    VkSubmitInfo submit = {
+        .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+        .commandBufferCount = 1,
+        .pCommandBuffers = &cmd
+    };
+    VkResult vr = vkQueueSubmit(entry->queue, 1, &submit, VK_NULL_HANDLE);
+    if (vr == VK_SUCCESS) {
+        vkQueueWaitIdle(entry->queue);
+    }
+    vkFreeCommandBuffers(entry->device, entry->command_pool, 1, &cmd);
+    return (vr == VK_SUCCESS) ? 0 : EIO;
 }
 
 int gfx_draw_rect(uint32_t gfx, float x, float y, float w, float h, uint32_t rgba) {
