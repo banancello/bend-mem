@@ -990,3 +990,16 @@ Term gfx_shutdown_run(Env env, Term *args, IoWork *work)
     return vk_result(env, work, 0, code);
 }
 static void __attribute__((constructor)) gfx_shutdown_use(void) { io_eff(CID(shutdown), gfx_shutdown_run); }
+int gfx_create_compute_pipeline(uint32_t gfx, const char *spirv_path, uint32_t *out) {
+    (void)gfx; (void)spirv_path;
+    if (out) *out = 0u;
+    return ENOSYS;
+}
+int gfx_bind_compute_buffer(uint32_t gfx, uint32_t pipeline, uint32_t binding, uint32_t buffer) {
+    (void)gfx; (void)pipeline; (void)binding; (void)buffer;
+    return ENOSYS;
+}
+int gfx_dispatch_compute(uint32_t gfx, uint32_t pipeline, uint32_t gx, uint32_t gy, uint32_t gz) {
+    (void)gfx; (void)pipeline; (void)gx; (void)gy; (void)gz;
+    return ENOSYS;
+}

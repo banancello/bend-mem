@@ -57,3 +57,16 @@ Term gfx_bind_instance_buffer_run(Env e,Term*f,IoWork*w){uint32_t h=0;int c=gfx_
 Term gfx_draw_instanced_run(Env e,Term*f,IoWork*w){int c=gfx_draw_instanced((uint32_t)f[0],(uint32_t)f[1],(uint32_t)f[2],(uint32_t)f[3]);return result(e,w,0,c);}static void __attribute__((constructor)) gfx_draw_instanced_use(void){io_eff(CID(draw_instanced),gfx_draw_instanced_run);}
 Term gfx_end_frame_run(Env e,Term*f,IoWork*w){int c=gfx_end_frame((uint32_t)f[0]);return result(e,w,0,c);}static void __attribute__((constructor)) gfx_end_frame_use(void){io_eff(CID(end_frame),gfx_end_frame_run);}
 Term gfx_shutdown_run(Env e,Term*f,IoWork*w){int c=gfx_shutdown((uint32_t)f[0]);return result(e,w,0,c);}static void __attribute__((constructor)) gfx_shutdown_use(void){io_eff(CID(shutdown),gfx_shutdown_run);}
+int gfx_create_compute_pipeline(uint32_t gfx, const char *spirv_path, uint32_t *out) {
+    (void)gfx; (void)spirv_path;
+    if (out) *out = 0u;
+    return ENOSYS;
+}
+int gfx_bind_compute_buffer(uint32_t gfx, uint32_t pipeline, uint32_t binding, uint32_t buffer) {
+    (void)gfx; (void)pipeline; (void)binding; (void)buffer;
+    return ENOSYS;
+}
+int gfx_dispatch_compute(uint32_t gfx, uint32_t pipeline, uint32_t gx, uint32_t gy, uint32_t gz) {
+    (void)gfx; (void)pipeline; (void)gx; (void)gy; (void)gz;
+    return ENOSYS;
+}

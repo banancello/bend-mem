@@ -9,3 +9,6 @@ int gfx_draw_instanced(uint32_t gfx, uint32_t shader, uint32_t buffer, uint32_t 
 int gfx_end_frame(uint32_t gfx);
 int gfx_shutdown(uint32_t gfx);
 #endif
+int gfx_create_compute_pipeline(uint32_t gfx, const char *spirv_path, uint32_t *out);
+int gfx_bind_compute_buffer(uint32_t gfx, uint32_t pipeline, uint32_t binding, uint32_t buffer);
+int gfx_dispatch_compute(uint32_t gfx, uint32_t pipeline, uint32_t gx, uint32_t gy, uint32_t gz);
