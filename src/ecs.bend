@@ -61,3 +61,12 @@ def snapshot_save(world: U32, path_handle: U32) -> IO(Result<&1, &1, U32 & Strin
 
 def snapshot_load(world: U32, path_handle: U32) -> IO(Result<&1, &1, U32 & String, U32>):
   import "./ecs.c"
+
+def batch_query_tags(world: U32, start_slot: U32, req_lo: U32, req_hi: U32, exc_lo: U32, exc_hi: U32, max_out: U32) -> IO(Result<&1, &1, U32 & String, U32>):
+  import "./ecs.c"
+
+def batch_set_tags(world: U32, start_slot: U32, count: U32, tags_lo: U32, tags_hi: U32) -> IO(Result<&1, &1, U32 & String, U32>):
+  import "./ecs.c"
+
+def batch_integrate(world: U32, start_slot: U32, count: U32, dt_bits: U32) -> IO(Result<&1, &1, U32 & String, U32>):
+  import "./ecs.c"

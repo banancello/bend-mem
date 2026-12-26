@@ -703,3 +703,112 @@ static void __attribute__((constructor)) ecs_snapshot_load_use(void)
     io_eff(CID(snapshot_load), ecs_snapshot_load_run);
 }
 #endif
+#ifndef ECS_BATCH_QUERY_MAX
+#define ECS_BATCH_QUERY_MAX 1024u
+#endif
+
+static uint32_t ecs_batch_query_buf[ECS_BATCH_QUERY_MAX];
+static uint32_t ecs_batch_query_len;
+
+#ifdef CID(batch_query_tags)
+Term ecs_batch_query_tags_run(Env e, Term* f, IoWork* w)
+{
+    EcsWorld* world = NULL;
+    int code = ecs_lookup_world((uint32_t)f[0], &world);
+    if (code != 0 || !world || !world->entities)
+        return ecs_result(e, w, 0, code != 0 ? code : EINVAL);
+
+    uint32_t start_slot = (uint32_t)f[1];
+    uint64_t req_mask = ((uint64_t)(uint32_t)f[3] << 32) | (uint64_t)(uint32_t)f[2];
+    uint64_t exc_mask = ((uint64_t)(uint32_t)f[5] << 32) | (uint64_t)(uint32_t)f[4];
+    uint32_t max_out = (uint32_t)f[6];
+    if (max_out > ECS_BATCH_QUERY_MAX)
+        max_out = ECS_BATCH_QUERY_MAX;
+
+    uint32_t matched = 0u;
+    for (uint32_t i = start_slot; i < ECS_ENTITY_CAPACITY && matched < max_out; ++i) {
+        const EcsEntitySlot* slot = &world->entities[i];
+        if (!slot->active || slot->retired)
+            continue;
+        if ((slot->tag_mask & req_mask) != req_mask)
+            continue;
+        if ((slot->tag_mask & exc_mask) != 0u)
+            continue;
+        ecs_batch_query_buf[matched++] = i;
+    }
+    ecs_batch_query_len = matched;
+    return ecs_result(e, w, (Term)matched, 0);
+}
+static void __attribute__((constructor)) ecs_batch_query_tags_use(void)
+{
+    io_eff(CID(batch_query_tags), ecs_batch_query_tags_run);
+}
+#endif
+
+#ifdef CID(batch_set_tags)
+Term ecs_batch_set_tags_run(Env e, Term* f, IoWork* w)
+{
+    EcsWorld* world = NULL;
+    int code = ecs_lookup_world((uint32_t)f[0], &world);
+    if (code != 0 || !world || !world->entities)
+        return ecs_result(e, w, 0, code != 0 ? code : EINVAL);
+
+    uint32_t start_slot = (uint32_t)f[1];
+    uint32_t count = (uint32_t)f[2];
+    uint64_t tags = ((uint64_t)(uint32_t)f[4] << 32) | (uint64_t)(uint32_t)f[3];
+
+    if (start_slot >= ECS_ENTITY_CAPACITY)
+        return ecs_result(e, w, 0, EINVAL);
+
+    uint32_t end_slot = start_slot + count;
+    if (end_slot < start_slot || end_slot > ECS_ENTITY_CAPACITY)
+        end_slot = ECS_ENTITY_CAPACITY;
+
+    uint32_t updated = 0u;
+    for (uint32_t i = start_slot; i < end_slot; ++i) {
+        EcsEntitySlot* slot = &world->entities[i];
+        if (!slot->active || slot->retired)
+            continue;
+        slot->tag_mask = tags;
+        updated += 1u;
+    }
+    return ecs_result(e, w, (Term)updated, 0);
+}
+static void __attribute__((constructor)) ecs_batch_set_tags_use(void)
+{
+    io_eff(CID(batch_set_tags), ecs_batch_set_tags_run);
+}
+#endif
+
+#ifdef CID(batch_integrate)
+Term ecs_batch_integrate_run(Env e, Term* f, IoWork* w)
+{
+    EcsWorld* world = NULL;
+    int code = ecs_lookup_world((uint32_t)f[0], &world);
+    if (code != 0 || !world || !world->entities)
+        return ecs_result(e, w, 0, code != 0 ? code : EINVAL);
+
+    uint32_t start_slot = (uint32_t)f[1];
+    uint32_t count = (uint32_t)f[2];
+    (void)f[3]; /* dt_bits: зарезервировано для буферов позиций/скоростей */
+
+    if (start_slot >= ECS_ENTITY_CAPACITY)
+        return ecs_result(e, w, 0, EINVAL);
+
+    uint32_t end_slot = start_slot + count;
+    if (end_slot < start_slot || end_slot > ECS_ENTITY_CAPACITY)
+        end_slot = ECS_ENTITY_CAPACITY;
+
+    uint32_t visited = 0u;
+    for (uint32_t i = start_slot; i < end_slot; ++i) {
+        const EcsEntitySlot* slot = &world->entities[i];
+        if (slot->active && !slot->retired)
+            visited += 1u;
+    }
+    return ecs_result(e, w, (Term)visited, 0);
+}
+static void __attribute__((constructor)) ecs_batch_integrate_use(void)
+{
+    io_eff(CID(batch_integrate), ecs_batch_integrate_run);
+}
+#endif
