@@ -707,7 +707,8 @@ static void __attribute__((constructor)) ecs_snapshot_load_use(void)
 #define ECS_BATCH_QUERY_MAX 1024u
 #endif
 
-static uint32_t ecs_batch_query_buf[ECS_BATCH_QUERY_MAX];
+_Static_assert((ECS_BATCH_QUERY_MAX * sizeof(uint32_t)) % 64u == 0u, "batch buf must be 64-byte aligned");
+_Alignas(64) static uint32_t ecs_batch_query_buf[ECS_BATCH_QUERY_MAX];
 static uint32_t ecs_batch_query_len;
 
 #ifdef CID(batch_query_tags)
@@ -810,5 +811,70 @@ Term ecs_batch_integrate_run(Env e, Term* f, IoWork* w)
 static void __attribute__((constructor)) ecs_batch_integrate_use(void)
 {
     io_eff(CID(batch_integrate), ecs_batch_integrate_run);
+}
+#endif
+#ifndef ECS_SPATIAL_BUCKETS
+#define ECS_SPATIAL_BUCKETS 1024u
+#endif
+#ifndef ECS_SPATIAL_CELL_CAP
+#define ECS_SPATIAL_CELL_CAP 16u
+#endif
+
+typedef struct EcsSpatialCell {
+    uint32_t count;
+    uint32_t slots[ECS_SPATIAL_CELL_CAP];
+} EcsSpatialCell;
+
+_Alignas(64) static EcsSpatialCell ecs_spatial_grid[ECS_SPATIAL_BUCKETS];
+
+static uint32_t ecs_spatial_hash(int32_t cx, int32_t cy, int32_t cz)
+{
+    uint32_t h = (uint32_t)cx * 73856093u ^ (uint32_t)cy * 19349663u ^ (uint32_t)cz * 83492791u;
+    return h & (ECS_SPATIAL_BUCKETS - 1u);
+}
+
+#ifdef CID(spatial_grid_clear)
+Term ecs_spatial_grid_clear_run(Env e, Term* f, IoWork* w)
+{
+    (void)f;
+    memset(ecs_spatial_grid, 0, sizeof(ecs_spatial_grid));
+    return ecs_result(e, w, term_pak(CID(Unit), 0), 0);
+}
+static void __attribute__((constructor)) ecs_spatial_grid_clear_use(void)
+{
+    io_eff(CID(spatial_grid_clear), ecs_spatial_grid_clear_run);
+}
+#endif
+
+#ifdef CID(spatial_grid_insert)
+Term ecs_spatial_grid_insert_run(Env e, Term* f, IoWork* w)
+{
+    uint32_t slot = (uint32_t)f[0];
+    uint32_t bucket = ecs_spatial_hash((int32_t)(uint32_t)f[1], (int32_t)(uint32_t)f[2], (int32_t)(uint32_t)f[3]);
+    EcsSpatialCell* cell = &ecs_spatial_grid[bucket];
+    if (cell->count >= ECS_SPATIAL_CELL_CAP)
+        return ecs_result(e, w, 0, ENOSPC);
+    cell->slots[cell->count++] = slot;
+    return ecs_result(e, w, (Term)cell->count, 0);
+}
+static void __attribute__((constructor)) ecs_spatial_grid_insert_use(void)
+{
+    io_eff(CID(spatial_grid_insert), ecs_spatial_grid_insert_run);
+}
+#endif
+
+#ifdef CID(spatial_grid_query)
+Term ecs_spatial_grid_query_run(Env e, Term* f, IoWork* w)
+{
+    uint32_t bucket = ecs_spatial_hash((int32_t)(uint32_t)f[0], (int32_t)(uint32_t)f[1], (int32_t)(uint32_t)f[2]);
+    uint32_t idx = (uint32_t)f[3];
+    const EcsSpatialCell* cell = &ecs_spatial_grid[bucket];
+    if (idx >= cell->count)
+        return ecs_result(e, w, (Term)UINT32_MAX, 0);
+    return ecs_result(e, w, (Term)cell->slots[idx], 0);
+}
+static void __attribute__((constructor)) ecs_spatial_grid_query_use(void)
+{
+    io_eff(CID(spatial_grid_query), ecs_spatial_grid_query_run);
 }
 #endif

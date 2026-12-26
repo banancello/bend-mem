@@ -70,3 +70,12 @@ def batch_set_tags(world: U32, start_slot: U32, count: U32, tags_lo: U32, tags_h
 
 def batch_integrate(world: U32, start_slot: U32, count: U32, dt_bits: U32) -> IO(Result<&1, &1, U32 & String, U32>):
   import "./ecs.c"
+
+def spatial_grid_clear() -> IO(Result<&1, &1, U32 & String, Unit>):
+  import "./ecs.c"
+
+def spatial_grid_insert(slot: U32, cx: U32, cy: U32, cz: U32) -> IO(Result<&1, &1, U32 & String, U32>):
+  import "./ecs.c"
+
+def spatial_grid_query(cx: U32, cy: U32, cz: U32, index: U32) -> IO(Result<&1, &1, U32 & String, U32>):
+  import "./ecs.c"
