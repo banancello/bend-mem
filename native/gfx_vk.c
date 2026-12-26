@@ -992,6 +992,25 @@ Term gfx_shutdown_run(Env env, Term *args, IoWork *work)
 }
 static void __attribute__((constructor)) gfx_shutdown_use(void) { io_eff(CID(shutdown), gfx_shutdown_run); }
 
+static float gfx_bits_to_f32(uint32_t bits) { float v = 0.0f; memcpy(&v, &bits, 4); return v; }
+Term gfx_draw_rect_run(Env e, Term *f, IoWork *w) {
+    int c = gfx_draw_rect((uint32_t)f[0], gfx_bits_to_f32((uint32_t)f[1]), gfx_bits_to_f32((uint32_t)f[2]),
+                          gfx_bits_to_f32((uint32_t)f[3]), gfx_bits_to_f32((uint32_t)f[4]), (uint32_t)f[5]);
+    return result(e, w, 0, c);
+}
+static void __attribute__((constructor)) gfx_draw_rect_use(void) { io_eff(CID(draw_rect), gfx_draw_rect_run); }
+
+Term gfx_draw_text_run(Env e, Term *f, IoWork *w) {
+    uint64_t len = 0;
+    char *txt = io_cstr(e, f[3], &len);
+    if (!txt) return result(e, w, 0, ENOMEM);
+    int c = gfx_draw_text((uint32_t)f[0], gfx_bits_to_f32((uint32_t)f[1]), gfx_bits_to_f32((uint32_t)f[2]),
+                          txt, (uint32_t)f[4]);
+    free(txt);
+    return result(e, w, 0, c);
+}
+static void __attribute__((constructor)) gfx_draw_text_use(void) { io_eff(CID(draw_text), gfx_draw_text_run); }
+
 static void vk_cmd_barrier_compute_to_draw(VkCommandBuffer cmd)
 {
     VkMemoryBarrier barrier = {

@@ -58,6 +58,25 @@ Term gfx_bind_instance_buffer_run(Env e,Term*f,IoWork*w){uint32_t h=0;int c=gfx_
 Term gfx_draw_instanced_run(Env e,Term*f,IoWork*w){int c=gfx_draw_instanced((uint32_t)f[0],(uint32_t)f[1],(uint32_t)f[2],(uint32_t)f[3]);return result(e,w,0,c);}static void __attribute__((constructor)) gfx_draw_instanced_use(void){io_eff(CID(draw_instanced),gfx_draw_instanced_run);}
 Term gfx_end_frame_run(Env e,Term*f,IoWork*w){int c=gfx_end_frame((uint32_t)f[0]);return result(e,w,0,c);}static void __attribute__((constructor)) gfx_end_frame_use(void){io_eff(CID(end_frame),gfx_end_frame_run);}
 Term gfx_shutdown_run(Env e,Term*f,IoWork*w){int c=gfx_shutdown((uint32_t)f[0]);return result(e,w,0,c);}static void __attribute__((constructor)) gfx_shutdown_use(void){io_eff(CID(shutdown),gfx_shutdown_run);}
+
+static float gfx_bits_to_f32(uint32_t bits) { float v = 0.0f; memcpy(&v, &bits, 4); return v; }
+Term gfx_draw_rect_run(Env e, Term *f, IoWork *w) {
+    int c = gfx_draw_rect((uint32_t)f[0], gfx_bits_to_f32((uint32_t)f[1]), gfx_bits_to_f32((uint32_t)f[2]),
+                          gfx_bits_to_f32((uint32_t)f[3]), gfx_bits_to_f32((uint32_t)f[4]), (uint32_t)f[5]);
+    return result(e, w, 0, c);
+}
+static void __attribute__((constructor)) gfx_draw_rect_use(void) { io_eff(CID(draw_rect), gfx_draw_rect_run); }
+
+Term gfx_draw_text_run(Env e, Term *f, IoWork *w) {
+    uint64_t len = 0;
+    char *txt = io_cstr(e, f[3], &len);
+    if (!txt) return result(e, w, 0, ENOMEM);
+    int c = gfx_draw_text((uint32_t)f[0], gfx_bits_to_f32((uint32_t)f[1]), gfx_bits_to_f32((uint32_t)f[2]),
+                          txt, (uint32_t)f[4]);
+    free(txt);
+    return result(e, w, 0, c);
+}
+static void __attribute__((constructor)) gfx_draw_text_use(void) { io_eff(CID(draw_text), gfx_draw_text_run); }
 int gfx_create_compute_pipeline(uint32_t gfx, const char *spirv_path, uint32_t *out) {
     (void)gfx; (void)spirv_path;
     if (out) *out = 0u;
