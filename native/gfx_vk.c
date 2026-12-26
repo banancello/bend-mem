@@ -1,5 +1,8 @@
-#include "gfx_font8x8.h"
+#ifndef _POSIX_C_SOURCE
 #define _POSIX_C_SOURCE 200809L
+#endif
+#include <time.h>
+#include "gfx_font8x8.h"
 #include "gfx.h"
 #include "io_glfw_bridge.h"
 #include "buffer_bridge.h"
@@ -11,7 +14,6 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-#include <time.h>
 
 #ifndef io_res
 typedef uintptr_t Term;
@@ -747,6 +749,9 @@ int gfx_bind_instance_buffer(uint32_t handle, uint32_t buffer, uint32_t stride, 
     return 0;
 }
 
+static GfxOverlayRect gfx_overlay_rects[GFX_OVERLAY_MAX_RECTS];
+static uint32_t gfx_overlay_rect_count = 0u;
+
 int gfx_begin_frame(uint32_t handle, float r, float g, float b, float a)
 {
     VkGfxEntry *entry = lookup(handle);
@@ -836,6 +841,7 @@ int gfx_end_frame(uint32_t handle)
     vkCmdEndRenderPass(entry->command_buffer);
     if (vkEndCommandBuffer(entry->command_buffer) != VK_SUCCESS) {
         entry->frame_active = 0;
+    gfx_overlay_rect_count = 0u;
         return EIO;
     }
     VkPipelineStageFlags wait_stage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
@@ -852,6 +858,7 @@ int gfx_end_frame(uint32_t handle)
     VkResult result = vkQueueSubmit(entry->queue, 1, &submit, entry->frame_fence);
     if (result != VK_SUCCESS) {
         entry->frame_active = 0;
+    gfx_overlay_rect_count = 0u;
         return EIO;
     }
     VkPresentInfoKHR present = {
@@ -864,6 +871,7 @@ int gfx_end_frame(uint32_t handle)
     };
     result = vkQueuePresentKHR(entry->queue, &present);
     entry->frame_active = 0;
+    gfx_overlay_rect_count = 0u;
     struct timespec end;
     if (clock_gettime(CLOCK_MONOTONIC, &end))
         return errno ? errno : EIO;
@@ -908,6 +916,7 @@ int gfx_shutdown(uint32_t handle)
     if (entry->instance) vkDestroyInstance(entry->instance, NULL);
     entry->active = 0;
     entry->frame_active = 0;
+    gfx_overlay_rect_count = 0u;
     entry->window = NULL;
     if (entry->generation < UINT32_MAX)
         ++entry->generation;
@@ -996,7 +1005,7 @@ static float gfx_bits_to_f32(uint32_t bits) { float v = 0.0f; memcpy(&v, &bits, 
 Term gfx_draw_rect_run(Env e, Term *f, IoWork *w) {
     int c = gfx_draw_rect((uint32_t)f[0], gfx_bits_to_f32((uint32_t)f[1]), gfx_bits_to_f32((uint32_t)f[2]),
                           gfx_bits_to_f32((uint32_t)f[3]), gfx_bits_to_f32((uint32_t)f[4]), (uint32_t)f[5]);
-    return result(e, w, 0, c);
+    return vk_result(e, w, 0, c);
 }
 #if defined(CID____src_gfx_draw_rect)
 static void __attribute__((constructor)) gfx_draw_rect_use(void) { io_eff(CID(draw_rect), gfx_draw_rect_run); }
@@ -1006,11 +1015,11 @@ static void __attribute__((constructor)) gfx_draw_rect_use(void) { io_eff(CID(dr
 Term gfx_draw_text_run(Env e, Term *f, IoWork *w) {
     uint64_t len = 0;
     char *txt = io_cstr(e, f[3], &len);
-    if (!txt) return result(e, w, 0, ENOMEM);
+    if (!txt) return vk_result(e, w, 0, ENOMEM);
     int c = gfx_draw_text((uint32_t)f[0], gfx_bits_to_f32((uint32_t)f[1]), gfx_bits_to_f32((uint32_t)f[2]),
                           txt, (uint32_t)f[4]);
     free(txt);
-    return result(e, w, 0, c);
+    return vk_result(e, w, 0, c);
 }
 #if defined(CID____src_gfx_draw_text)
 static void __attribute__((constructor)) gfx_draw_text_use(void) { io_eff(CID(draw_text), gfx_draw_text_run); }
@@ -1048,26 +1057,24 @@ int gfx_dispatch_compute(uint32_t gfx, uint32_t pipeline, uint32_t gx, uint32_t 
     (void)gfx; (void)pipeline; (void)gx; (void)gy; (void)gz;
     return ENOSYS;
 }
-static GfxOverlayRect gfx_overlay_rects[GFX_OVERLAY_MAX_RECTS];
-static uint32_t gfx_overlay_rect_count = 0u;
 
 int gfx_draw_rect(uint32_t gfx, float x, float y, float w, float h, uint32_t rgba) {
     if (!gfx || w <= 0.0f || h <= 0.0f) return EINVAL;
-    VkGfxEntry *entry = lookup(handle);
+    VkGfxEntry *entry = lookup(gfx);
     if (!entry || !entry->frame_active) return EINVAL;
     (void)gfx_overlay_push_rect(gfx_overlay_rects, &gfx_overlay_rect_count, GFX_OVERLAY_MAX_RECTS, x, y, w, h, rgba);
     return 0;
 }
 int gfx_draw_text(uint32_t gfx, float x, float y, const char *text, uint32_t rgba) {
     if (!gfx || !text) return EINVAL;
-    VkGfxEntry *entry = lookup(handle);
+    VkGfxEntry *entry = lookup(gfx);
     if (!entry || !entry->frame_active) return EINVAL;
     gfx_overlay_append_text(gfx_overlay_rects, &gfx_overlay_rect_count, GFX_OVERLAY_MAX_RECTS, x, y, 2.0f, text, rgba);
     return 0;
 }
 int gfx_draw_graph(uint32_t gfx, float x, float y, float w, float h, const float *samples, uint32_t count) {
     if (!gfx || !samples || count == 0u || w <= 0.0f || h <= 0.0f) return EINVAL;
-    VkGfxEntry *entry = lookup(handle);
+    VkGfxEntry *entry = lookup(gfx);
     if (!entry || !entry->frame_active) return EINVAL;
     gfx_overlay_append_graph(gfx_overlay_rects, &gfx_overlay_rect_count, GFX_OVERLAY_MAX_RECTS, x, y, w, h, samples, count, 0x40E080FFu);
     return 0;
