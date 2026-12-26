@@ -45,6 +45,9 @@ def snapshot_destroy(snapshot_handle: U32) -> IO(Result<&1, &1, U32 & String, Un
 def query_tags(world: U32, start_slot: U32, req_lo: U32, req_hi: U32, exc_lo: U32, exc_hi: U32) -> IO(Result<&1, &1, U32 & String, U32>):
   import "./ecs.c"
 
+def set_tags(world: U32, entity: U32, tags_lo: U32, tags_hi: U32) -> IO(Result<&1, &1, U32 & String, U32>):
+  import "./ecs.c"
+
 def sort_renderables(world: U32) -> IO(Result<&1, &1, U32 & String, U32>):
   import "./ecs.c"
 

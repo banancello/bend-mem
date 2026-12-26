@@ -410,6 +410,26 @@ static void __attribute__((constructor)) ecs_query_tags_use(void)
 }
 #endif
 
+#ifdef CID(set_tags)
+Term ecs_set_tags_run(Env e, Term* f, IoWork* w)
+{
+    EcsWorld* world = NULL;
+    EcsEntitySlot* entity = NULL;
+    uint32_t index = 0;
+    int code = ecs_lookup_world((uint32_t)f[0], &world);
+    if (code == 0)
+        code = ecs_lookup_entity(world, (uint32_t)f[1], &entity, &index);
+    if (code != 0 || !entity->active || entity->retired)
+        return ecs_result(e, w, 0, EINVAL);
+    entity->tag_mask = ((uint64_t)(uint32_t)f[3] << 32) | (uint32_t)f[2];
+    return ecs_result(e, w, (Term)index, 0);
+}
+static void __attribute__((constructor)) ecs_set_tags_use(void)
+{
+    io_eff(CID(set_tags), ecs_set_tags_run);
+}
+#endif
+
 #ifdef CID(sort_renderables)
 Term ecs_sort_renderables_run(Env e, Term* f, IoWork* w)
 {

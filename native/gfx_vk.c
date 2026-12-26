@@ -56,6 +56,8 @@ typedef struct VkGfxEntry {
     uint32_t generation;
     struct timespec frame_start;
     int frame_active;
+    uint64_t fps_frames;
+    double fps_total_ms;
     int resize_pending;
     int active;
 } VkGfxEntry;
@@ -866,16 +868,15 @@ int gfx_end_frame(uint32_t handle)
         return errno ? errno : EIO;
     double elapsed = (double)(end.tv_sec - entry->frame_start.tv_sec) * 1000.0 +
                      (double)(end.tv_nsec - entry->frame_start.tv_nsec) / 1000000.0;
-    static uint64_t frames;
-    static double total_ms;
-    ++frames;
-    total_ms += elapsed;
-    if (frames == 120u) {
-        double average = total_ms / 120.0;
+    
+    ++entry->fps_frames;
+    entry->fps_total_ms += elapsed;
+    if (entry->fps_frames == 120u) {
+        double average = entry->fps_total_ms / 120.0;
         fprintf(stderr, "gfx_vk frame: %.3f ms, %.1f FPS (120-frame average)\n",
                 average, average > 0.0 ? 1000.0 / average : 0.0);
-        frames = 0;
-        total_ms = 0.0;
+        entry->fps_frames = 0;
+        entry->fps_total_ms = 0.0;
     }
     if (entry->resize_pending || result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
         entry->resize_pending = 0;
