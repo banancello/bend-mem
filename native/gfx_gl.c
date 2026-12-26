@@ -69,9 +69,6 @@ Term gfx_draw_rect_run(Env e, Term *f, IoWork *w) {
 static void __attribute__((constructor)) gfx_draw_rect_use(void) { io_eff(CID(draw_rect), gfx_draw_rect_run); }
 #endif
 
-#if defined(CID____src_gfx_draw_rect)
-static void __attribute__((constructor)) gfx_draw_rect_mangled_use(void) { io_eff(CID____src_gfx_draw_rect, gfx_draw_rect_run); }
-#endif
 
 Term gfx_draw_text_run(Env e, Term *f, IoWork *w) {
     uint64_t len = 0;
@@ -86,9 +83,6 @@ Term gfx_draw_text_run(Env e, Term *f, IoWork *w) {
 static void __attribute__((constructor)) gfx_draw_text_use(void) { io_eff(CID(draw_text), gfx_draw_text_run); }
 #endif
 
-#if defined(CID____src_gfx_draw_text)
-static void __attribute__((constructor)) gfx_draw_text_mangled_use(void) { io_eff(CID____src_gfx_draw_text, gfx_draw_text_run); }
-#endif
 int gfx_create_compute_pipeline(uint32_t gfx, const char *spirv_path, uint32_t *out) {
     (void)gfx; (void)spirv_path;
     if (out) *out = 0u;

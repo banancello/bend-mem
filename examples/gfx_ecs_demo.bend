@@ -112,6 +112,8 @@ def handle_key_event(is_key_down: Bool, is_restore_key: Bool, +world0: U32, +wor
         Unit <- update_instances(False{}, 0, 2047, 8192, world4, positions, velocities, colors, instances)
         Unit <- IO.try(Unit, Gfx.begin_frame(gfx, 0.025, 0.035, 0.06, 1.0))
         Unit <- IO.try(Unit, Gfx.draw_instanced(gfx, shader, gpu_buffer, 10235))
+        Unit <- IO.try(Unit, Gfx.draw_rect(gfx, 16.0, 16.0, 260.0, 44.0, 270026956))
+        Unit <- IO.try(Unit, Gfx.draw_text(gfx, 24.0, 28.0, "ECS 10235", 3874635775))
         Unit <- IO.try(Unit, Gfx.end_frame(gfx))
         Unit <- scan_events(U32.is_eq(event_count, 0), 0, event_count, window, world0, world1, world2, world3, world4, snapshot0, snapshot1, snapshot2, snapshot3, snapshot4)
         run_loop(U32.is_eq(should_close, 1), window, arena, gfx, shader, gpu_buffer, world0, world1, world2, world3, world4, snapshot0, snapshot1, snapshot2, snapshot3, snapshot4, positions, velocities, colors, instances)
