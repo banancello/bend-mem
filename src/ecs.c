@@ -693,6 +693,8 @@ Term ecs_snapshot_load_run(Env e, Term* f, IoWork* w)
     }
 
     memcpy(world->entities, slots, sizeof(EcsEntitySlot) * ECS_ENTITY_CAPACITY);
+    memset(ecs_events, 0, sizeof(ecs_events));
+    ecs_event_count = 0u;
     free(slots);
     return ecs_result(e, w, (Term)n_slots, 0);
 }
