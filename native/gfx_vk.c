@@ -1022,3 +1022,15 @@ int gfx_dispatch_compute(uint32_t gfx, uint32_t pipeline, uint32_t gx, uint32_t 
     (void)gfx; (void)pipeline; (void)gx; (void)gy; (void)gz;
     return ENOSYS;
 }
+int gfx_draw_rect(uint32_t gfx, float x, float y, float w, float h, uint32_t rgba) {
+    (void)gfx; (void)x; (void)y; (void)w; (void)h; (void)rgba;
+    return ENOSYS;
+}
+int gfx_draw_text(uint32_t gfx, float x, float y, const char *text, uint32_t rgba) {
+    (void)gfx; (void)x; (void)y; (void)text; (void)rgba;
+    return ENOSYS;
+}
+int gfx_draw_graph(uint32_t gfx, float x, float y, float w, float h, const float *samples, uint32_t count) {
+    (void)gfx; (void)x; (void)y; (void)w; (void)h; (void)samples; (void)count;
+    return ENOSYS;
+}
