@@ -1,3 +1,4 @@
+#include "gfx_font8x8.h"
 #define _POSIX_C_SOURCE 200809L
 #include "gfx.h"
 #include "io_glfw_bridge.h"
@@ -1022,15 +1023,27 @@ int gfx_dispatch_compute(uint32_t gfx, uint32_t pipeline, uint32_t gx, uint32_t 
     (void)gfx; (void)pipeline; (void)gx; (void)gy; (void)gz;
     return ENOSYS;
 }
+static GfxOverlayRect gfx_overlay_rects[GFX_OVERLAY_MAX_RECTS];
+static uint32_t gfx_overlay_rect_count = 0u;
+
 int gfx_draw_rect(uint32_t gfx, float x, float y, float w, float h, uint32_t rgba) {
-    (void)gfx; (void)x; (void)y; (void)w; (void)h; (void)rgba;
-    return ENOSYS;
+    if (!gfx || w <= 0.0f || h <= 0.0f) return EINVAL;
+    VkGfxEntry *entry = lookup(handle);
+    if (!entry || !entry->frame_active) return EINVAL;
+    (void)gfx_overlay_push_rect(gfx_overlay_rects, &gfx_overlay_rect_count, GFX_OVERLAY_MAX_RECTS, x, y, w, h, rgba);
+    return 0;
 }
 int gfx_draw_text(uint32_t gfx, float x, float y, const char *text, uint32_t rgba) {
-    (void)gfx; (void)x; (void)y; (void)text; (void)rgba;
-    return ENOSYS;
+    if (!gfx || !text) return EINVAL;
+    VkGfxEntry *entry = lookup(handle);
+    if (!entry || !entry->frame_active) return EINVAL;
+    gfx_overlay_append_text(gfx_overlay_rects, &gfx_overlay_rect_count, GFX_OVERLAY_MAX_RECTS, x, y, 2.0f, text, rgba);
+    return 0;
 }
 int gfx_draw_graph(uint32_t gfx, float x, float y, float w, float h, const float *samples, uint32_t count) {
-    (void)gfx; (void)x; (void)y; (void)w; (void)h; (void)samples; (void)count;
-    return ENOSYS;
+    if (!gfx || !samples || count == 0u || w <= 0.0f || h <= 0.0f) return EINVAL;
+    VkGfxEntry *entry = lookup(handle);
+    if (!entry || !entry->frame_active) return EINVAL;
+    gfx_overlay_append_graph(gfx_overlay_rects, &gfx_overlay_rect_count, GFX_OVERLAY_MAX_RECTS, x, y, w, h, samples, count, 0x40E080FFu);
+    return 0;
 }
