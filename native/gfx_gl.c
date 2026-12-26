@@ -65,7 +65,9 @@ Term gfx_draw_rect_run(Env e, Term *f, IoWork *w) {
                           gfx_bits_to_f32((uint32_t)f[3]), gfx_bits_to_f32((uint32_t)f[4]), (uint32_t)f[5]);
     return result(e, w, 0, c);
 }
+#if defined(CID____src_gfx_draw_rect)
 static void __attribute__((constructor)) gfx_draw_rect_use(void) { io_eff(CID(draw_rect), gfx_draw_rect_run); }
+#endif
 
 #if defined(CID____src_gfx_draw_rect)
 static void __attribute__((constructor)) gfx_draw_rect_mangled_use(void) { io_eff(CID____src_gfx_draw_rect, gfx_draw_rect_run); }
@@ -80,7 +82,9 @@ Term gfx_draw_text_run(Env e, Term *f, IoWork *w) {
     free(txt);
     return result(e, w, 0, c);
 }
+#if defined(CID____src_gfx_draw_text)
 static void __attribute__((constructor)) gfx_draw_text_use(void) { io_eff(CID(draw_text), gfx_draw_text_run); }
+#endif
 
 #if defined(CID____src_gfx_draw_text)
 static void __attribute__((constructor)) gfx_draw_text_mangled_use(void) { io_eff(CID____src_gfx_draw_text, gfx_draw_text_run); }
